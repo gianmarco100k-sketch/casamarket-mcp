@@ -1,10 +1,13 @@
 const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { SSEServerTransport } = require("@modelcontextprotocol/sdk/server/sse.js");
+const { StreamableHTTPServerTransport } = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
 const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontextprotocol/sdk/types.js");
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
+const rawBody = require("raw-body");
+const crypto = require("crypto");
 
 // Path to the mock database
 const DB_PATH = path.join(__dirname, "productos.json");
@@ -106,16 +109,16 @@ if (isStdioMode) {
   });
   console.error("MCP server running in Stdio mode.");
 } else {
-  // Map of active SSE transports by sessionId
+  // Map of active transports by sessionId (supports both SSEServerTransport and StreamableHTTPServerTransport)
   const transports = {};
 
-  // HTTP Server for the GUI (Dashboard) and SSE Transport
+  // HTTP Server for the GUI (Dashboard) and remote MCP connections
   const PORT = process.env.PORT || 3000;
 
   const webServer = http.createServer(async (req, res) => {
     // Add CORS headers to all responses
     res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "*");
 
     // Handle CORS preflight requests
@@ -128,56 +131,158 @@ if (isStdioMode) {
     const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = parsedUrl.pathname;
 
-    // 1. SSE Connection endpoint
-    if (req.method === "GET" && (pathname === "/mcp" || pathname === "/sse")) {
-      console.error(`Received GET request to ${pathname} (establishing SSE stream)`);
-      try {
-        const transport = new SSEServerTransport("/messages", res);
-        const sessionId = transport.sessionId;
-        transports[sessionId] = transport;
+    // Handle /mcp and /sse endpoint (supports both legacy SSE and Streamable HTTP)
+    if (pathname === "/mcp" || pathname === "/sse") {
+      const sessionId = req.headers["mcp-session-id"] || parsedUrl.searchParams.get("sessionId");
 
-        transport.onclose = () => {
-          console.error(`SSE transport closed for session ${sessionId}`);
-          delete transports[sessionId];
-        };
+      if (req.method === "GET") {
+        if (sessionId) {
+          // Streamable HTTP GET request to establish the SSE stream
+          console.error(`Received Streamable HTTP GET request for session: ${sessionId}`);
+          const transport = transports[sessionId];
+          if (transport && transport instanceof StreamableHTTPServerTransport) {
+            try {
+              await transport.handleRequest(req, res);
+            } catch (error) {
+              console.error("Error handling Streamable HTTP GET:", error);
+              if (!res.headersSent) {
+                res.writeHead(500).end("Internal server error");
+              }
+            }
+          } else {
+            res.writeHead(400).end("Invalid session ID or session not found");
+          }
+        } else {
+          // Legacy SSE GET request to establish the stream
+          console.error(`Received GET request to ${pathname} (establishing legacy SSE stream)`);
+          try {
+            const transport = new SSEServerTransport("/messages", res);
+            const legacySessionId = transport.sessionId;
+            transports[legacySessionId] = transport;
 
-        const server = createMcpServer();
-        await server.connect(transport);
-        console.error(`Established SSE stream with session ID: ${sessionId}`);
-      } catch (error) {
-        console.error("Error establishing SSE stream:", error);
-        if (!res.headersSent) {
-          res.writeHead(500, { "Content-Type": "text/plain" });
-          res.end("Error establishing SSE stream");
+            transport.onclose = () => {
+              console.error(`SSE transport closed for session ${legacySessionId}`);
+              delete transports[legacySessionId];
+            };
+
+            const server = createMcpServer();
+            await server.connect(transport);
+            console.error(`Established legacy SSE stream with session ID: ${legacySessionId}`);
+          } catch (error) {
+            console.error("Error establishing legacy SSE stream:", error);
+            if (!res.headersSent) {
+              res.writeHead(500).end("Error establishing SSE stream");
+            }
+          }
         }
+        return;
       }
-      return;
+
+      if (req.method === "POST") {
+        let parsedBody;
+        try {
+          const bodyStr = await rawBody(req, { limit: '4mb', encoding: 'utf-8' });
+          parsedBody = JSON.parse(bodyStr);
+        } catch (error) {
+          console.error("Failed to parse request body:", error);
+          res.writeHead(400).end("Invalid JSON body");
+          return;
+        }
+
+        if (sessionId) {
+          // Streamable HTTP POST request for an existing session
+          console.error(`Received Streamable HTTP POST request for session: ${sessionId}`);
+          const transport = transports[sessionId];
+          if (transport && transport instanceof StreamableHTTPServerTransport) {
+            try {
+              await transport.handleRequest(req, res, parsedBody);
+            } catch (error) {
+              console.error("Error handling Streamable HTTP POST:", error);
+              if (!res.headersSent) {
+                res.writeHead(500).end("Internal server error");
+              }
+            }
+          } else {
+            res.writeHead(400).end("Session not found");
+          }
+        } else {
+          // New Streamable HTTP initialization request
+          if (parsedBody && parsedBody.method === "initialize") {
+            console.error("Received Streamable HTTP initialize request");
+            try {
+              let transport;
+              transport = new StreamableHTTPServerTransport({
+                sessionIdGenerator: () => crypto.randomUUID(),
+                onsessioninitialized: (sid) => {
+                  console.error(`StreamableHTTP session initialized with ID: ${sid}`);
+                  transports[sid] = transport;
+                }
+              });
+
+              transport.onclose = () => {
+                const sid = transport.sessionId;
+                if (sid && transports[sid]) {
+                  console.error(`StreamableHTTP transport closed for session ${sid}`);
+                  delete transports[sid];
+                }
+              };
+
+              const server = createMcpServer();
+              await server.connect(transport);
+              await transport.handleRequest(req, res, parsedBody);
+            } catch (error) {
+              console.error("Error creating Streamable HTTP session:", error);
+              if (!res.headersSent) {
+                res.writeHead(500).end("Internal server error");
+              }
+            }
+          } else {
+            res.writeHead(400).end("Bad Request: Expected initialize request");
+          }
+        }
+        return;
+      }
+
+      if (req.method === "DELETE") {
+        if (sessionId) {
+          console.error(`Received Streamable HTTP DELETE request for session: ${sessionId}`);
+          const transport = transports[sessionId];
+          if (transport && transport instanceof StreamableHTTPServerTransport) {
+            try {
+              await transport.handleRequest(req, res);
+            } catch (error) {
+              console.error("Error handling Streamable HTTP DELETE:", error);
+            }
+          } else {
+            res.writeHead(400).end("Session not found");
+          }
+        } else {
+          res.writeHead(400).end("Missing session ID");
+        }
+        return;
+      }
     }
 
-    // 2. POST messages endpoint
+    // 2. Legacy POST messages endpoint
     if (req.method === "POST" && pathname === "/messages") {
       const sessionId = parsedUrl.searchParams.get("sessionId");
       if (!sessionId) {
-        res.writeHead(400, { "Content-Type": "text/plain" });
-        res.end("Missing sessionId parameter");
+        res.writeHead(400).end("Missing sessionId parameter");
         return;
       }
 
       const transport = transports[sessionId];
-      if (!transport) {
-        res.writeHead(404, { "Content-Type": "text/plain" });
-        res.end("Session not found");
-        return;
-      }
-
-      try {
-        await transport.handlePostMessage(req, res);
-      } catch (error) {
-        console.error("Error handling POST message:", error);
-        if (!res.headersSent) {
-          res.writeHead(500, { "Content-Type": "text/plain" });
-          res.end("Error handling request");
+      if (transport && transport instanceof SSEServerTransport) {
+        try {
+          await transport.handlePostMessage(req, res);
+        } catch (error) {
+          console.error("Error handling POST message:", error);
+          if (!res.headersSent) {
+            res.writeHead(500).end("Error handling request");
+          }
         }
+      } else {
+        res.writeHead(404).end("Session not found or wrong transport type");
       }
       return;
     }
@@ -239,7 +344,7 @@ if (isStdioMode) {
   webServer.listen(PORT, () => {
     // Important: We must write logs to stderr, NOT stdout!
     console.error(`Web GUI dashboard is running on http://localhost:${PORT}`);
-    console.error(`MCP SSE connection endpoint at http://localhost:${PORT}/mcp`);
+    console.error(`MCP connection endpoint at http://localhost:${PORT}/mcp`);
   });
 
   // Handle server shutdown
@@ -256,3 +361,4 @@ if (isStdioMode) {
     process.exit(0);
   });
 }
+
