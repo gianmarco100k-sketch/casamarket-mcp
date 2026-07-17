@@ -1,0 +1,32 @@
+[
+  {
+    "sku": "CAM-BASICA",
+    "nombre": "Camiseta Básica Algodón",
+    "stock": 15,
+    "precio": 45000
+  },
+  {
+    "sku": "JEAN-CLASICO",
+    "nombre": "Pantalón Jean Clásico",
+    "stock": 8,
+    "precio": 89000
+  },
+  {
+    "sku": "ZAP-DEPORTIVO",
+    "nombre": "Zapatos Deportivos Running",
+    "stock": 0,
+    "precio": 120000
+  },
+  {
+    "sku": "GORRA-URBANA",
+    "nombre": "Gorra Urbana Ajustable",
+    "stock": 25,
+    "precio": 25000
+  },
+  {
+    "sku": "BUZO-CAPUCHA",
+    "nombre": "Buzo con Capucha Hoodie",
+    "stock": 3,
+    "precio": 75000
+  }
+]

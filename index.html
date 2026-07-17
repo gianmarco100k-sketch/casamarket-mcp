@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Casamarket - Control de Stock Rápido</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(17, 25, 40, 0.75);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --accent-color: #4f46e5;
+            --accent-glow: rgba(79, 70, 229, 0.4);
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(79, 70, 229, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.1) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff 30%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .search-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .search-card:hover {
+            border-color: rgba(79, 70, 229, 0.3);
+            box-shadow: 0 8px 32px 0 var(--accent-glow);
+        }
+
+        .input-group {
+            position: relative;
+            display: flex;
+            width: 100%;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 1.2rem 1.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            color: #fff;
+            font-family: inherit;
+            font-size: 1.1rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent-color);
+            background: rgba(255, 255, 255, 0.05);
+            box-shadow: 0 0 0 4px var(--accent-glow);
+        }
+
+        .products-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .product-row {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.2rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .product-row:hover {
+            transform: translateX(4px);
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .product-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .product-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .product-sku {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-family: monospace;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            width: fit-content;
+        }
+
+        .product-meta {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .product-price {
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .stock-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .stock-high {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success-color);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .stock-low {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--warning-color);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .stock-out {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--danger-color);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .stock-high .pulse { background-color: var(--success-color); box-shadow: 0 0 8px var(--success-color); }
+        .stock-low .pulse { background-color: var(--warning-color); box-shadow: 0 0 8px var(--warning-color); }
+        .stock-out .pulse { background-color: var(--danger-color); }
+
+        footer {
+            margin-top: auto;
+            padding-top: 2rem;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        @media (max-width: 600px) {
+            .product-row {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            .product-meta {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Casamarket Stock</h1>
+            <p>Buscador de inventario rápido para ti y la IA</p>
+        </header>
+
+        <main class="search-card">
+            <div class="input-group">
+                <input type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre o SKU de producto...">
+            </div>
+
+            <div class="products-grid" id="productsGrid">
+                <!-- Carga dinámica de productos -->
+            </div>
+        </main>
+
+        <footer>
+            Puente MCP de Casamarket funcionando localmente en Node.js
+        </footer>
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const productsGrid = document.getElementById('productsGrid');
+        let allProducts = [];
+
+        // Función para cargar todos los productos
+        async function fetchProducts() {
+            try {
+                const response = await fetch('/api/products');
+                allProducts = await response.json();
+                renderProducts(allProducts);
+            } catch (error) {
+                console.error("Error al cargar productos:", error);
+                productsGrid.innerHTML = `<p style="color: var(--danger-color); text-align: center;">Error de conexión con el puente.</p>`;
+            }
+        }
+
+        // Función para renderizar los productos en la interfaz
+        function renderProducts(products) {
+            productsGrid.innerHTML = '';
+            
+            if (products.length === 0) {
+                productsGrid.innerHTML = `<p style="text-align: center; color: var(--text-secondary);">No se encontraron productos.</p>`;
+                return;
+            }
+
+            products.forEach(product => {
+                const row = document.createElement('div');
+                row.className = 'product-row';
+
+                // Determinar el estilo según el stock
+                let stockClass = 'stock-high';
+                let stockText = `${product.stock} disp.`;
+                if (product.stock === 0) {
+                    stockClass = 'stock-out';
+                    stockText = 'Agotado';
+                } else if (product.stock <= 5) {
+                    stockClass = 'stock-low';
+                    stockText = `${product.stock} disp. (bajo)`;
+                }
+
+                // Formatear precio
+                const formattedPrice = new Intl.NumberFormat('es-CO', {
+                    style: 'currency',
+                    currency: 'COP',
+                    maximumFractionDigits: 0
+                }).format(product.precio);
+
+                row.innerHTML = `
+                    <div class="product-info">
+                        <span class="product-name">${product.nombre}</span>
+                        <span class="product-sku">${product.sku}</span>
+                    </div>
+                    <div class="product-meta">
+                        <span class="product-price">${formattedPrice}</span>
+                        <span class="stock-badge ${stockClass}">
+                            <span class="pulse"></span>
+                            ${stockText}
+                        </span>
+                    </div>
+                `;
+                productsGrid.appendChild(row);
+            });
+        }
+
+        // Escuchar el input de búsqueda
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            if (!query) {
+                renderProducts(allProducts);
+                return;
+            }
+
+            const filtered = allProducts.filter(product => 
+                product.sku.toLowerCase().includes(query) || 
+                product.nombre.toLowerCase().includes(query)
+            );
+            renderProducts(filtered);
+        });
+
+        // Iniciar
+        fetchProducts();
+    </script>
+</body>
+</html>
