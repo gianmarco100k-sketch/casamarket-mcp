@@ -27,7 +27,7 @@ function readDatabase() {
 function createMcpServer() {
   const mcpServer = new Server(
     {
-      name: "casamarket-mcp-server",
+      name: "kasowa-mcp-server",
       version: "1.0.0",
     },
     {
@@ -43,7 +43,7 @@ function createMcpServer() {
       tools: [
         {
           name: "get_product_stock",
-          description: "Consulta el stock, nombre y precio de un producto en la base de datos de Casamarket usando su código SKU.",
+          description: "Consulta el stock, nombre y precio de un producto en la base de datos de KASOWA usando su código SKU.",
           inputSchema: {
             type: "object",
             properties: {
@@ -76,7 +76,7 @@ function createMcpServer() {
 
       if (!product) {
         return {
-          content: [{ type: "text", text: `El producto con el SKU '${skuArg}' no fue encontrado en Casamarket.` }]
+          content: [{ type: "text", text: `El producto con el SKU '${skuArg}' no fue encontrado en KASOWA.` }]
         };
       }
 
@@ -84,7 +84,7 @@ function createMcpServer() {
         content: [
           {
             type: "text",
-            text: `INFORMACIÓN DE STOCK - CASAMARKET:\n- Producto: ${product.nombre}\n- SKU: ${product.sku}\n- Stock disponible: ${product.stock} unidades\n- Precio: $${product.precio} COP`
+            text: `INFORMACIÓN DE STOCK - KASOWA:\n- Producto: ${product.nombre}\n- SKU: ${product.sku}\n- Stock disponible: ${product.stock} unidades\n- Precio: S/ ${product.precio} Soles`
           }
         ]
       };
