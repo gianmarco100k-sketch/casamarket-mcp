@@ -546,6 +546,17 @@ def main():
     run_images = st.sidebar.checkbox("Descargar imágenes principales", value=False)
     run_videos = st.sidebar.checkbox("Descargar video de producto", value=False)
 
+    # Advertencia de Entorno Cloud sin Proxy
+    is_on_cloud = bool(os.environ.get("PORT"))
+    if is_on_cloud and not scraper_api_key:
+        st.warning(
+            "⚠️ **Aviso de Entorno Cloud (Railway):** Estás ejecutando en la nube sin una clave `SCRAPER_API_KEY`. "
+            "Alibaba detecta y bloquea de inmediato las IPs de servidores en la nube con captchas. "
+            "Para un funcionamiento autónomo en internet, agrega la variable `SCRAPER_API_KEY` en Railway. "
+            "De lo contrario, ejecuta la aplicación de forma local en tu computadora, donde se abrirá el navegador Chromium visible "
+            "para que puedas resolver los captchas manualmente."
+        )
+
     # Entradas de Datos
     tab1, tab2 = st.tabs(["📊 Procesar Excel", "🔗 Procesar Enlace Único"])
     
