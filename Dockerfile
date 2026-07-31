@@ -17,5 +17,5 @@ COPY . .
 # Exponer el puerto por defecto de Streamlit
 EXPOSE 8501
 
-# Comando para ejecutar Streamlit en Railway
-CMD ["streamlit", "run", "app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+# Comando para ejecutar Streamlit en Railway usando el puerto dinámico de la plataforma
+CMD streamlit run app.py --server.port $PORT --server.address 0.0.0.0
