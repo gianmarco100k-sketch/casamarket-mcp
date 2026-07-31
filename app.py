@@ -669,6 +669,25 @@ def main():
                     if ".mp4" in response.url.lower():
                         intercepted_videos.add(response.url)
                         
+                def create_empty_result(code: str, url: str, estado: str, error_msg: str) -> dict:
+                    return {
+                        "CODIGO": code,
+                        "URL_ALIBABA": url,
+                        "TITULO_ORIGINAL": "",
+                        "DESCRIPCION_ORIGINAL": "",
+                        "CARACTERISTICAS_ORIGINALES": "{}",
+                        "TITULO_SHOPIFY": "",
+                        "DESCRIPCION_CORTA": "",
+                        "DESCRIPCION_COMPLETA": "",
+                        "CARACTERISTICAS_EN_PARRAFO": "",
+                        "FICHA_TECNICA": "",
+                        "ESTADO": estado,
+                        "ERROR": error_msg,
+                        "IMAGENES_DESCARGADAS": 0,
+                        "VIDEOS_DESCARGADOS": 0,
+                        "FECHA_PROCESAMIENTO": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    }
+                        
                 for idx, prod in enumerate(products_to_process):
                     code = prod["code"]
                     url = prod["url"]
@@ -721,10 +740,7 @@ def main():
                             # Esperar carga del producto (permite resolver verificación humana)
                             loaded = await wait_for_product_load(page)
                             if not loaded:
-                                results.append({
-                                    "CODIGO": code, "URL_ALIBABA": url, "ESTADO": "Error de carga",
-                                    "ERROR": "Tiempo de espera de página agotado o bloqueado"
-                                })
+                                results.append(create_empty_result(code, url, "Error de carga", "Tiempo de espera de página agotado o bloqueado"))
                                 continue
                                 
                             # Desplazamiento leve para gatillar scripts de lazy loading
@@ -812,10 +828,7 @@ def main():
                             log_area.text(f"❌ Error con Playwright para {code}: {e}")
                             
                     if not raw_parsed:
-                        results.append({
-                            "CODIGO": code, "URL_ALIBABA": url, "ESTADO": "Error de carga",
-                            "ERROR": "No se pudo extraer el HTML de la página de Alibaba"
-                        })
+                        results.append(create_empty_result(code, url, "Error de carga", "No se pudo extraer la información del producto de Alibaba"))
                         continue
                         
                     # 2. Descarga de imágenes/videos
