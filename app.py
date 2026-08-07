@@ -538,7 +538,7 @@ def main():
     
     # Cargar API Keys internamente desde el entorno (.env) de forma segura
     anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    scraper_api_key = os.environ.get("SCRAPER_API_KEY", "").strip()
+    scraper_api_key = os.environ.get("SCRAPER_API_KEY", os.environ.get("SCRAPPER_API_KEY", "")).strip()
 
     # Opciones de procesamiento en el Sidebar (Glassmorphic)
     st.sidebar.header("⚙️ Opciones de Descarga")
@@ -596,6 +596,10 @@ def main():
                     if col_values.str.contains("alibaba.com|aliexpress.com", case=False).any():
                         url_col_idx = col_idx
                         break
+                
+                if url_col_idx is None:
+                    st.error("❌ No se encontró ninguna columna con enlaces válidos de Alibaba o AliExpress en este archivo Excel.")
+                    return
                 
                 # 2. Buscar columnas de código (pueden ser una o dos columnas)
                 # Buscaremos cabeceras en las primeras 6 filas que contengan "cod", "sku", "item", "model"
