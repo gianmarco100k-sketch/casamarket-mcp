@@ -714,14 +714,24 @@ def main():
                     
                     # 1. Extracción (vía ScraperAPI o Playwright Local)
                     if scraper_api_key:
-                        proxy_url = f"http://api.scraperapi.com?api_key={scraper_api_key}&url={url}&render=true"
-                        try:
-                            async with session.get(proxy_url, timeout=60) as resp:
-                                if resp.status == 200:
-                                    html_content = await resp.text()
-                                    raw_parsed = parse_html_content(html_content)
-                        except Exception as e:
-                            log_area.text(f"❌ Error usando ScraperAPI para {code}: {e}")
+                        max_scraper_retries = 3
+                        for attempt in range(1, max_scraper_retries + 1):
+                            proxy_url = f"http://api.scraperapi.com?api_key={scraper_api_key}&url={url}&render=true"
+                            try:
+                                log_area.text(f"🔄 [{idx+1}/{len(products_to_process)}] Consultando ScraperAPI (Intento {attempt}/{max_scraper_retries}) para {code}...")
+                                async with session.get(proxy_url, timeout=60) as resp:
+                                    if resp.status == 200:
+                                        html_content = await resp.text()
+                                        raw_parsed = parse_html_content(html_content)
+                                        if raw_parsed:
+                                            break
+                                    else:
+                                        log_area.text(f"⚠️ Intento {attempt} falló con estado HTTP {resp.status} para {code}")
+                            except Exception as e:
+                                log_area.text(f"❌ Error en intento {attempt} de ScraperAPI para {code}: {e}")
+                            
+                            if attempt < max_scraper_retries:
+                                await asyncio.sleep(2 * attempt)
                     
                     if not raw_parsed:
                         # Fallback a Playwright robusto (Soporta lazy loading e interceptación de videos)
