@@ -6,7 +6,46 @@ const { CallToolRequestSchema, ListToolsRequestSchema } = require("@modelcontext
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
-const rawBody = require("raw-body");
+// Custom helper to read request body without external ES Module / CommonJS dependency issues
+function getRawBody(req, options) {
+  return new Promise((resolve, reject) => {
+    let body = [];
+    let size = 0;
+    
+    // Parse size limit
+    let limit = Infinity;
+    if (options && options.limit) {
+      const limitStr = String(options.limit);
+      const match = limitStr.match(/^(\d+)(mb|kb|b)?$/i);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        const unit = (match[2] || 'b').toLowerCase();
+        if (unit === 'mb') limit = num * 1024 * 1024;
+        else if (unit === 'kb') limit = num * 1024;
+        else limit = num;
+      }
+    }
+
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error("Request limit exceeded"));
+        return;
+      }
+      body.push(chunk);
+    });
+
+    req.on('end', () => {
+      const buffer = Buffer.concat(body);
+      const encoding = (options && options.encoding) ? options.encoding : 'utf-8';
+      resolve(buffer.toString(encoding));
+    });
+
+    req.on('error', (err) => {
+      reject(err);
+    });
+  });
+}
 const crypto = require("crypto");
 const XLSX = require("xlsx");
 
@@ -383,7 +422,7 @@ if (isStdioMode) {
     // HELPER: Parse JSON body
     async function parseJsonBody() {
       try {
-        const bodyStr = await rawBody(req, { limit: '10mb', encoding: 'utf-8' });
+        const bodyStr = await getRawBody(req, { limit: '10mb', encoding: 'utf-8' });
         return JSON.parse(bodyStr);
       } catch (error) {
         console.error("JSON parse error in parseJsonBody:", error);
@@ -1531,7 +1570,7 @@ if (isStdioMode) {
       if (req.method === "POST") {
         let parsedBody;
         try {
-          const bodyStr = await rawBody(req, { limit: '4mb', encoding: 'utf-8' });
+          const bodyStr = await getRawBody(req, { limit: '4mb', encoding: 'utf-8' });
           parsedBody = JSON.parse(bodyStr);
         } catch (error) {
           console.error("Failed to parse request body:", error);
