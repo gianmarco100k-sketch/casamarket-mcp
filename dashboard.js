@@ -589,6 +589,7 @@ async function submitQuote() {
         }
         showToast('Cotización generada exitosamente.');
         cart = [];
+        renderCartTable();
         navigate('view-quotes');
     } catch (err) {
         console.error(err);
@@ -611,19 +612,37 @@ async function loadQuotesList() {
         }
 
         data.quotes.forEach(q => {
-            let actionsHtml = `<button class="btn-secondary" style="font-size:0.75rem; padding:4px 8px;" onclick="openQuoteDetail('${q.visible_id}')">Visualizar 🔍</button>`;
-            if (q.estado === 'COTIZACIÓN GENERADA' && currentUser.rol === 'VENDEDOR') {
-                actionsHtml += `<button class="btn-primary" style="font-size:0.75rem; padding:4px 8px; margin-left: 5px;" onclick="openPaymentModal('${q.visible_id}', ${q.total_amount})">Registrar Pago 💳</button>`;
+            let actionsHtml = `<button class="btn-secondary" style="font-size:0.75rem; padding:4px 8px;" onclick="openQuoteDetail('${q.visible_id}')">Ver 🔍</button>`;
+            
+            // PDF Download button is always available
+            actionsHtml += `<button class="btn-secondary" style="font-size:0.75rem; padding:4px 8px; margin-left: 4px;" onclick="downloadQuotePDFDirectly('${q.visible_id}')">PDF 📄</button>`;
+            
+            if (q.estado === 'COTIZACIÓN GENERADA') {
+                if (currentUser.rol === 'VENDEDOR') {
+                    actionsHtml += `<button class="btn-primary" style="font-size:0.75rem; padding:4px 8px; margin-left: 4px;" onclick="openPaymentModal('${q.visible_id}', ${q.total_amount})">Pagar 💳</button>`;
+                    actionsHtml += `<button class="btn-danger" style="font-size:0.75rem; padding:4px 8px; margin-left: 4px;" onclick="cancelQuoteDirectly('${q.visible_id}')">Cancelar ❌</button>`;
+                } else if (currentUser.rol === 'ADMIN') {
+                    // Admins can also cancel quotes
+                    actionsHtml += `<button class="btn-danger" style="font-size:0.75rem; padding:4px 8px; margin-left: 4px;" onclick="cancelQuoteDirectly('${q.visible_id}')">Cancelar ❌</button>`;
+                }
             }
+
             const tr = document.createElement('tr');
+            
+            // Format state badge nicely
+            let estadoHtml = q.estado;
+            if (q.estado === 'VENTA CONFIRMADA' || q.estado === 'CONVERTIDA EN VENTA') {
+                estadoHtml = `CONVERTIDA EN VENTA (${q.sale_id || 'VTA-' + q.visible_id.split('-')[1]})`;
+            }
+
             tr.innerHTML = `
                 <td><strong>${q.visible_id}</strong></td>
-                <td>${new Date(q.date).toLocaleDateString('es-PE')}</td>
+                <td>${new Date(q.date).toLocaleDateString('es-PE')} ${new Date(q.date).toLocaleTimeString('es-PE', {hour: '2-digit', minute:'2-digit'})}</td>
                 <td>${q.seller}</td>
                 <td>${q.customer.name}</td>
                 <td>${q.customer.department} / ${q.customer.province}</td>
                 <td style="font-weight:700;">${formatCurrency(q.total_amount)}</td>
-                <td><span class="badge-tag status-${q.estado.toLowerCase().replace(/ /g, '-')}">${q.estado}</span></td>
+                <td><span class="badge-tag status-${q.estado.toLowerCase().replace(/ /g, '-')}">${estadoHtml}</span></td>
                 <td style="text-align:center; white-space: nowrap;">
                     ${actionsHtml}
                 </td>
@@ -655,8 +674,10 @@ window.openQuoteDetail = async (id) => {
         
         let itemsHtml = '';
         activeQuoteObj.items.forEach(item => {
+            const imgHtml = item.image ? `<img src="${item.image}" style="width:40px; height:40px; border-radius:4px; object-fit:cover; display:block; margin: 0 auto;">` : '🧸';
             itemsHtml += `
                 <tr>
+                    <td style="border:1px solid #ddd; padding:8px; text-align:center;">${imgHtml}</td>
                     <td style="border:1px solid #ddd; padding:8px;"><strong>${item.sku}</strong></td>
                     <td style="border:1px solid #ddd; padding:8px;">${item.description}</td>
                     <td style="border:1px solid #ddd; padding:8px; text-transform:capitalize;">${item.modality}</td>
@@ -700,6 +721,7 @@ window.openQuoteDetail = async (id) => {
                 <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:1.5rem;">
                     <thead>
                         <tr style="background:#f3f4f6;">
+                            <th style="border:1px solid #ddd; padding:8px; text-align:center; width:60px;">Foto</th>
                             <th style="border:1px solid #ddd; padding:8px; text-align:left;">SKU</th>
                             <th style="border:1px solid #ddd; padding:8px; text-align:left;">Descripción</th>
                             <th style="border:1px solid #ddd; padding:8px; text-align:left;">Modalidad</th>
@@ -749,6 +771,136 @@ window.openQuoteDetail = async (id) => {
 window.closeQuoteModal = () => {
     document.getElementById('modal-quote-details').classList.add('hidden');
     activeQuoteObj = null;
+};
+
+window.cancelQuoteDirectly = async (id) => {
+    if (!confirm(`¿Está seguro de que desea cancelar la cotización ${id}?`)) return;
+    try {
+        const res = await fetch('/api/quotes/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quote_id: id, requester: currentUser.username })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            showToast(data.error || 'Error al cancelar la cotización', 'error');
+            return;
+        }
+        showToast('Cotización cancelada exitosamente.');
+        loadQuotesList();
+    } catch (err) {
+        console.error(err);
+        showToast('Error de conexión', 'error');
+    }
+};
+
+window.downloadQuotePDFDirectly = async (id) => {
+    try {
+        const res = await fetch(`/api/quotes/detail?id=${id}`);
+        const data = await res.json();
+        if (!res.ok) {
+            showToast(data.error || 'Error al obtener detalle', 'error');
+            return;
+        }
+        const quoteObj = data.quote;
+        
+        const element = document.getElementById('quote-printable-container');
+        element.classList.remove('hidden');
+        
+        let itemsHtml = '';
+        quoteObj.items.forEach(item => {
+            const imgHtml = item.image ? `<img src="${item.image}" style="width:40px; height:40px; border-radius:4px; object-fit:cover; display:block; margin: 0 auto;">` : '🧸';
+            itemsHtml += `
+                <tr>
+                    <td style="border:1px solid #ddd; padding:8px; text-align:center;">${imgHtml}</td>
+                    <td style="border:1px solid #ddd; padding:8px;"><strong>${item.sku}</strong></td>
+                    <td style="border:1px solid #ddd; padding:8px;">${item.description}</td>
+                    <td style="border:1px solid #ddd; padding:8px; text-transform:capitalize;">${item.modality}</td>
+                    <td style="border:1px solid #ddd; padding:8px; text-align:center;">${item.quantity}</td>
+                    <td style="border:1px solid #ddd; padding:8px; text-align:right;">${formatCurrency(item.price_selected)}</td>
+                    <td style="border:1px solid #ddd; padding:8px; text-align:right;"><strong>${formatCurrency(item.total_amount)}</strong></td>
+                </tr>
+            `;
+        });
+        
+        element.innerHTML = `
+            <div id="quote-printable-content-direct" style="background:#fff; color:#000; padding:1.5rem; border-radius:8px; font-family:'Inter', sans-serif;">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #333; padding-bottom:1rem; margin-bottom:1.5rem;">
+                    <div>
+                        <h2 style="margin:0; font-size:1.8rem; font-weight:800; color:#3b82f6;">KASOWA / YIWU</h2>
+                        <span style="font-size:0.8rem; color:#666;">CasaMarket MCP Distribuidora</span>
+                    </div>
+                    <div style="text-align:right;">
+                        <h3 style="margin:0; color:#ef4444;">${quoteObj.visible_id}</h3>
+                        <span style="font-size:0.85rem; color:#555;">Fecha: ${new Date(quoteObj.date).toLocaleString('es-PE')}</span>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem; margin-bottom:1.5rem; font-size:0.85rem; line-height:1.4;">
+                    <div>
+                        <h4 style="margin:0 0 0.5rem 0; border-bottom:1px solid #ddd; padding-bottom:2px;">DATOS DEL CLIENTE</h4>
+                        <div><strong>Nombre/Razón:</strong> ${quoteObj.customer.name}</div>
+                        <div><strong>DNI/RUC:</strong> ${quoteObj.customer.doc || '-'}</div>
+                        <div><strong>Teléfono:</strong> ${quoteObj.customer.phone}</div>
+                        <div><strong>Tipo Cliente:</strong> ${quoteObj.customer.type}</div>
+                    </div>
+                    <div>
+                        <h4 style="margin:0 0 0.5rem 0; border-bottom:1px solid #ddd; padding-bottom:2px;">LOGÍSTICA DE ENVÍO</h4>
+                        <div><strong>Destino:</strong> ${quoteObj.customer.department} / ${quoteObj.customer.province} / ${quoteObj.customer.district}</div>
+                        <div><strong>Dirección:</strong> ${quoteObj.customer.address}</div>
+                        <div><strong>Referencia:</strong> ${quoteObj.customer.reference || '-'}</div>
+                        <div><strong>Agencia:</strong> ${quoteObj.customer.agency}</div>
+                    </div>
+                </div>
+
+                <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:1.5rem;">
+                    <thead>
+                        <tr style="background:#f3f4f6;">
+                            <th style="border:1px solid #ddd; padding:8px; text-align:center; width:60px;">Foto</th>
+                            <th style="border:1px solid #ddd; padding:8px; text-align:left;">SKU</th>
+                            <th style="border:1px solid #ddd; padding:8px; text-align:left;">Descripción</th>
+                            <th style="border:1px solid #ddd; padding:8px; text-align:left;">Modalidad</th>
+                            <th style="border:1px solid #ddd; padding:8px; text-align:center;">Cant</th>
+                            <th style="border:1px solid #ddd; padding:8px; text-align:right;">P. Unit</th>
+                            <th style="border:1px solid #ddd; padding:8px; text-align:right;">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsHtml}
+                    </tbody>
+                </table>
+
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; font-size:0.85rem;">
+                    <div style="max-width:60%;">
+                        <strong>Observaciones:</strong><br>
+                        <span style="color:#555;">${quoteObj.customer.observations || 'Sin observaciones.'}</span>
+                    </div>
+                    <div style="text-align:right; font-size:1.1rem;">
+                        <strong>MONTO TOTAL:</strong> <span style="font-size:1.4rem; color:#2563eb; font-weight:800;">${formatCurrency(quoteObj.total_amount)}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        const opt = {
+            margin:       0.5,
+            filename:     `${quoteObj.visible_id}_${quoteObj.customer.name.replace(/ /g, '_')}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2 },
+            jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+        
+        await html2pdf().set(opt).from(document.getElementById('quote-printable-content-direct')).save();
+        showToast('Generando descarga de PDF...');
+        
+        setTimeout(() => {
+            element.classList.add('hidden');
+        }, 1000);
+        
+    } catch (err) {
+        console.error(err);
+        showToast('Error al descargar PDF', 'error');
+    }
 };
 
 // html2pdf download
@@ -832,6 +984,13 @@ async function submitPayment(e) {
         return;
     }
 
+    const form = document.getElementById('payment-registration-form');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Procesando...';
+    }
+
     const payload = {
         quote_id,
         seller: currentUser.username,
@@ -855,6 +1014,10 @@ async function submitPayment(e) {
         const data = await res.json();
         if (!res.ok) {
             showToast(data.error || 'Error al procesar pago', 'error');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = 'Confirmar Pago';
+            }
             return;
         }
         showToast('Pago registrado. Venta confirmada logísticamente.');
@@ -863,6 +1026,10 @@ async function submitPayment(e) {
     } catch (err) {
         console.error(err);
         showToast('Error de comunicación', 'error');
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = 'Confirmar Pago';
+        }
     }
 }
 

@@ -154,10 +154,35 @@ if (isStdioMode) {
   // Map of active transports by sessionId (supports both SSEServerTransport and StreamableHTTPServerTransport)
   const transports = {};
 
+  // Helper for writable database paths on Serverless (Vercel uses /tmp)
+  function getDbPath(filename) {
+    if (process.env.VERCEL || process.env.NOW_REGION) {
+      const tmpPath = path.join('/tmp', filename);
+      if (!fs.existsSync(tmpPath)) {
+        const bundlePath = path.join(__dirname, filename);
+        if (fs.existsSync(bundlePath)) {
+          try {
+            fs.copyFileSync(bundlePath, tmpPath);
+          } catch (e) {
+            console.error(`Error copying ${filename} to /tmp:`, e);
+          }
+        } else {
+          try {
+            fs.writeFileSync(tmpPath, '[]', 'utf8');
+          } catch (e) {
+            console.error(`Error creating empty ${filename} in /tmp:`, e);
+          }
+        }
+      }
+      return tmpPath;
+    }
+    return path.join(__dirname, filename);
+  }
+
   // Paths for new functionality
-  const PRODUCTS_DB_PATH = path.join(__dirname, "productos_db.json");
-  const USERS_PATH = path.join(__dirname, "usuarios.json");
-  const SALES_PATH = path.join(__dirname, "ventas_registradas.json");
+  const PRODUCTS_DB_PATH = getDbPath("productos_db.json");
+  const USERS_PATH = getDbPath("usuarios.json");
+  const SALES_PATH = getDbPath("ventas_registradas.json");
 
   // Load products cache
   let productsCache = [];
@@ -262,9 +287,9 @@ if (isStdioMode) {
   }
 
   // New paths
-  const QUOTES_PATH = path.join(__dirname, "cotizaciones.json");
-  const WAREHOUSE_PATH = path.join(__dirname, "ordenes_almacen.json");
-  const AUDIT_PATH = path.join(__dirname, "auditoria.json");
+  const QUOTES_PATH = getDbPath("cotizaciones.json");
+  const WAREHOUSE_PATH = getDbPath("ordenes_almacen.json");
+  const AUDIT_PATH = getDbPath("auditoria.json");
 
   function readQuotes() {
     try {
@@ -794,12 +819,13 @@ if (isStdioMode) {
 
         return {
           sku: item.sku,
-          description: item.name,
+          description: item.name || item.description,
           quantity: qty,
           modality: item.modality,
           price_selected: price,
           total_amount: parseFloat(subtotal.toFixed(2)),
-          commission: parseFloat(commission.toFixed(2))
+          commission: parseFloat(commission.toFixed(2)),
+          image: item.image || null
         };
       });
 
@@ -870,6 +896,46 @@ if (isStdioMode) {
       return;
     }
 
+    // A7. Cancel Quote
+    if (pathname === "/api/quotes/cancel" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.quote_id || !body.requester) {
+        sendJson(400, { error: "Faltan parámetros obligatorios (quote_id, requester)" });
+        return;
+      }
+
+      const quotes = readQuotes();
+      const quoteIdx = quotes.findIndex(q => q.id === body.quote_id || q.visible_id === body.quote_id);
+      if (quoteIdx === -1) {
+        sendJson(404, { error: "Cotización no encontrada" });
+        return;
+      }
+
+      const quote = quotes[quoteIdx];
+      // Only allow cancelling if it is in "COTIZACIÓN GENERADA" state
+      if (quote.estado !== "COTIZACIÓN GENERADA") {
+        sendJson(400, { error: "Solo se pueden cancelar cotizaciones generadas pendientes." });
+        return;
+      }
+
+      // Check permissions: only the seller who created the quote or an admin can cancel it
+      if (quote.seller.toLowerCase() !== body.requester.toLowerCase()) {
+        const users = readUsers();
+        const reqUserObj = users.find(u => u.username.toLowerCase() === body.requester.toLowerCase());
+        if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+          sendJson(403, { error: "No tienes permiso para cancelar esta cotización." });
+          return;
+        }
+      }
+
+      quotes[quoteIdx].estado = "CANCELADA";
+      writeQuotes(quotes);
+
+      logAction(body.requester, "Canceló cotización", "Quote", quote.visible_id, "COTIZACIÓN GENERADA", "CANCELADA");
+      sendJson(200, { success: true, quote: quotes[quoteIdx] });
+      return;
+    }
+
     // A4. Register Payment & Convert to Sale
     if (pathname === "/api/sales/register-payment" && req.method === "POST") {
       const body = await parseJsonBody();
@@ -885,6 +951,16 @@ if (isStdioMode) {
         return;
       }
       const quote = quotes[quoteIdx];
+
+      // Check if this quote is already converted (Idempotency)
+      if (quote.estado === "CONVERTIDA EN VENTA" || quote.estado === "VENTA CONFIRMADA" || quote.estado === "PAGO REPORTADO") {
+        const salesDb = readSales();
+        const existingSale = salesDb.find(s => s.quote_id === quote.visible_id);
+        if (existingSale) {
+          sendJson(200, { success: true, sale: existingSale, message: "Esta cotización ya fue convertida en venta anteriormente." });
+          return;
+        }
+      }
 
       // Exemption check: require receipt except if payment method is Efectivo and has admin bypass
       const isCash = body.payment.method === 'Efectivo';
@@ -908,9 +984,9 @@ if (isStdioMode) {
         }
       }
 
-      // Convert to Sale
-      const sales = readSales();
-      const visible_vta_id = "VTA-" + String(sales.length + 1).padStart(6, '0');
+      // Convert to Sale (ID aligned with quote number)
+      const quoteNum = quote.visible_id.includes('-') ? quote.visible_id.split('-')[1] : String(quotes.length).padStart(6, '0');
+      const visible_vta_id = "VTA-" + quoteNum;
       
       const newSale = {
         id: crypto.randomUUID(),
@@ -936,12 +1012,13 @@ if (isStdioMode) {
         estado: "CONFIRMADA" // Automatically confirmed, available for post-audit
       };
 
+      const sales = readSales();
       sales.push(newSale);
       writeSales(sales);
 
-      // Create Warehouse Order
+      // Create Warehouse Order (ID aligned with quote number)
       const warehouseOrders = readWarehouse();
-      const visible_ord_id = "ORD-" + String(warehouseOrders.length + 1).padStart(6, '0');
+      const visible_ord_id = "ORD-" + quoteNum;
       const totalUnits = quote.items.reduce((sum, item) => sum + item.quantity, 0);
 
       const newOrder = {
@@ -959,12 +1036,13 @@ if (isStdioMode) {
       warehouseOrders.push(newOrder);
       writeWarehouse(warehouseOrders);
 
-      // Update Quote Status
-      quotes[quoteIdx].estado = "VENTA CONFIRMADA";
+      // Update Quote Status to CONVERTIDA EN VENTA with sale_id relation
+      quotes[quoteIdx].estado = "CONVERTIDA EN VENTA";
+      quotes[quoteIdx].sale_id = visible_vta_id;
       writeQuotes(quotes);
 
       // Logs
-      logAction(body.seller, "Reportó pago de cotización", "Quote", quote.visible_id, quote.estado, "VENTA CONFIRMADA");
+      logAction(body.seller, "Reportó pago de cotización", "Quote", quote.visible_id, "COTIZACIÓN GENERADA", "CONVERTIDA EN VENTA");
       logAction("System", "Creó venta de cotización", "Sale", visible_vta_id, "", "CONFIRMADA");
       logAction("System", "Generó orden de almacén", "WarehouseOrder", visible_ord_id, "", "PENDIENTE");
 
@@ -1460,9 +1538,12 @@ if (isStdioMode) {
       const sales = readSales();
       const users = readUsers();
 
-      // Initialize stats dictionary for users
+      // Filter only active sellers
+      const activeSellers = users.filter(u => u.rol === 'VENDEDOR' && u.activo === true);
+
+      // Initialize stats dictionary for users (only active sellers)
       const statsMap = {};
-      users.forEach(u => {
+      activeSellers.forEach(u => {
         statsMap[u.username.toLowerCase()] = {
           name: u.pseudonym || u.name, // Use Pseudonym for shared rankings
           username: u.username,
@@ -1480,18 +1561,9 @@ if (isStdioMode) {
         if (s.estado === 'ANULADA') return;
 
         const sellerKey = s.seller.toLowerCase();
-        if (!statsMap[sellerKey]) {
-          statsMap[sellerKey] = {
-            name: s.seller,
-            username: s.seller,
-            avatar: "👤",
-            num_sales: 0,
-            products_sold: 0,
-            total_invoiced: 0,
-            lima_count: 0,
-            provincia_count: 0
-          };
-        }
+        // Ignore sales of non-active sellers, admins, warehouse personnel, etc.
+        if (!statsMap[sellerKey]) return;
+
         const userStats = statsMap[sellerKey];
         userStats.num_sales += 1;
 
