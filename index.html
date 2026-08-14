@@ -3,22 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kasowa / Yiwu - Ventas y Comisiones</title>
-  <meta name="description" content="Dashboard premium multi-vista de registro de ventas, comisiones e inventario de CasaMarket.">
+  <title>Kasowa / Yiwu - Plataforma Comercial Integrada</title>
+  <meta name="description" content="Sistema interno premium de gestión comercial, cotizaciones, ventas, comisiones, almacén y despacho de CasaMarket.">
   <link rel="stylesheet" href="/index.css">
-  <!-- Load Chart.js for Billetera commissions graphs -->
+  <!-- Load Chart.js for reports and graphs -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Load html2pdf.js for client-side multi-page PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
 
   <!-- ==================== AUTHENTICATION SECTION ==================== -->
   <div id="auth-section" class="auth-container">
     
-    <!-- 1. LOGIN FORM CARD -->
+    <!-- LOGIN FORM CARD (Public register removed) -->
     <form id="login-form" class="auth-card">
       <div class="auth-header">
         <h1 class="auth-logo">KASOWA / YIWU</h1>
-        <p class="auth-subtitle">Ingresa para acceder al sistema de comisiones</p>
+        <p class="auth-subtitle">Ingresa para acceder a la plataforma comercial</p>
       </div>
       
       <div class="form-group">
@@ -30,83 +32,28 @@
         <label for="login-pass" class="form-label">Contraseña</label>
         <input type="password" id="login-pass" class="form-input" placeholder="••••••••" required autocomplete="current-password">
       </div>
+
+      <div class="form-group">
+        <label for="login-role" class="form-label">Rol de Acceso</label>
+        <select id="login-role" class="category-select" style="width:100%; height:45px;" required>
+          <option value="VENDEDOR">Vendedor</option>
+          <option value="ADMIN">Administrador</option>
+          <option value="ALMACEN">Personal de Almacén</option>
+        </select>
+      </div>
       
-      <button type="submit" class="btn-primary">
+      <button type="submit" class="btn-primary" style="margin-top:1.5rem;">
         <span>Iniciar Sesión</span>
       </button>
-      
-      <div class="auth-toggle">
-        ¿Nuevo vendedor? <span id="show-register" class="auth-toggle-link">Regístrate aquí</span>
-      </div>
-    </form>
-
-    <!-- 2. REGISTER FORM CARD -->
-    <form id="register-form" class="auth-card hidden">
-      <div class="auth-header">
-        <h1 class="auth-logo">NUEVO VENDEDOR</h1>
-        <p class="auth-subtitle">Crea tu cuenta de comisiones</p>
-      </div>
-      
-      <div class="form-group">
-        <label for="reg-user" class="form-label">Usuario</label>
-        <input type="text" id="reg-user" class="form-input" placeholder="ej: maria" required autocomplete="username">
-      </div>
-
-      <div class="form-group">
-        <label for="reg-name" class="form-label">Nombre Completo</label>
-        <input type="text" id="reg-name" class="form-input" placeholder="ej: María Fernández" required autocomplete="name">
-      </div>
-
-      <div class="form-group">
-        <label for="reg-pseudonym" class="form-label">Pseudónimo (Para mostrar en Ranking)</label>
-        <input type="text" id="reg-pseudonym" class="form-input" placeholder="ej: MariF" autocomplete="nickname">
-      </div>
-      
-      <div class="form-group">
-        <label for="reg-pass" class="form-label">Contraseña</label>
-        <input type="password" id="reg-pass" class="form-input" placeholder="Mínimo 3 caracteres" required autocomplete="new-password">
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Foto de Perfil / Avatar</label>
-        <div class="avatar-selection-container">
-          <div id="avatar-preview" class="avatar-preview-box">👤</div>
-          <input type="hidden" id="selected-emoji" value="👤">
-
-          <!-- Emoji Grid -->
-          <div class="emoji-grid">
-            <button type="button" class="emoji-btn selected" data-emoji="👤">👤</button>
-            <button type="button" class="emoji-btn" data-emoji="🤵">🤵</button>
-            <button type="button" class="emoji-btn" data-emoji="👩‍💼">👩‍💼</button>
-            <button type="button" class="emoji-btn" data-emoji="🦊">🦊</button>
-            <button type="button" class="emoji-btn" data-emoji="🚀">🚀</button>
-            <button type="button" class="emoji-btn" data-emoji="💼">💼</button>
-          </div>
-
-          <!-- Custom picture upload -->
-          <div class="file-upload-wrapper">
-            <button type="button" class="btn-secondary">Subir foto...</button>
-            <input type="file" id="file-upload" class="file-upload-input" accept="image/*">
-          </div>
-        </div>
-      </div>
-      
-      <button type="submit" class="btn-primary">
-        <span>Registrarse y Entrar</span>
-      </button>
-      
-      <div class="auth-toggle">
-        ¿Ya tienes cuenta? <span id="show-login" class="auth-toggle-link">Inicia sesión aquí</span>
-      </div>
     </form>
 
   </div>
 
-  <!-- ==================== MAIN DASHBOARD APPLICATION ==================== -->
+  <!-- ==================== MAIN APPLICATION LAYOUT ==================== -->
   <div id="main-section" class="app-wrapper hidden">
     
     <!-- LEFT SIDEBAR NAVIGATION DRAWER -->
-    <aside class="sidebar">
+    <aside class="sidebar no-print">
       <div class="sidebar-header">
         <div class="sidebar-logo">
           <div class="sidebar-logo-icon"></div>
@@ -120,67 +67,106 @@
         <div class="sidebar-user-info">
           <span id="sidebar-user-name" class="sidebar-user-name">Cargando...</span>
           <span id="sidebar-user-pseudonym" class="sidebar-user-pseudonym">@pseudonimo</span>
+          <span id="sidebar-user-role" class="badge-role" style="font-size:0.65rem; padding:2px 6px; border-radius:4px; margin-top:2px; display:inline-block;">ROL</span>
         </div>
       </div>
 
-      <!-- Sidebar Menu Options -->
-      <nav class="sidebar-menu">
-        <button id="menu-dashboard" class="menu-item-btn active">
-          <span>📊</span><span class="menu-text">Dashboard</span>
-        </button>
-        <button id="menu-register-sale" class="menu-item-btn">
-          <span>📝</span><span class="menu-text">Registrar Venta</span>
-        </button>
-        <button id="menu-wallet" class="menu-item-btn">
-          <span>👛</span><span class="menu-text">Mi Billetera</span>
-        </button>
-        <button id="menu-catalog" class="menu-item-btn">
-          <span>🧸</span><span class="menu-text">Productos</span>
-        </button>
-        <button id="menu-profile" class="menu-item-btn">
-          <span>⚙️</span><span class="menu-text">Mi Perfil</span>
-        </button>
-        
-        <button id="btn-logout" class="menu-item-btn btn-sidebar-logout">
-          <span>🚪</span><span class="menu-text">Cerrar Sesión</span>
-        </button>
+      <!-- Sidebar Menu Options (Generated dynamically via JS based on Role) -->
+      <nav id="sidebar-menu-nav" class="sidebar-menu">
+        <!-- Rendered via JS -->
       </nav>
     </aside>
 
-    <!-- RIGHT MAIN WRAPPER FOR ACTIVE VIEW CONTRAINTS -->
+    <!-- RIGHT MAIN WRAPPER FOR ACTIVE VIEW CONSTRAINTS -->
     <div class="main-wrapper">
       
       <!-- ==================== VIEW 1: DASHBOARD ==================== -->
       <div id="view-dashboard" class="view-content">
-        <div class="view-header">
-          <h2 class="view-title">Dashboard de Ventas</h2>
-          <p class="view-subtitle">Resumen compartido del equipo de vendedoras de Kasowa / Yiwu</p>
+        <div class="view-header no-print">
+          <h2 id="dashboard-role-title" class="view-title">Dashboard Comercial</h2>
+          <p class="view-subtitle">Resumen y métricas del sistema interno de CasaMarket</p>
         </div>
 
         <div class="dashboard-grid">
           
-          <!-- Aggregated Stats Row -->
-          <div class="dashboard-stats-grid">
+          <!-- SELLER DASHBOARD CARDS -->
+          <div id="dash-seller-stats" class="dashboard-stats-grid hidden">
             <div class="stat-card">
-              <span class="stat-label">Total Invoiced</span>
-              <span id="dash-stat-invoiced" class="stat-value cyan">S/ 0.00</span>
+              <span class="stat-label">Facturación</span>
+              <span id="seller-stat-invoiced" class="stat-value cyan">S/ 0.00</span>
             </div>
             <div class="stat-card">
-              <span class="stat-label">Ventas Registradas</span>
-              <span id="dash-stat-sales" class="stat-value gold">0</span>
+              <span class="stat-label">Pedidos Cerrados</span>
+              <span id="seller-stat-sales" class="stat-value gold">0</span>
             </div>
             <div class="stat-card">
-              <span class="stat-label">Productos Vendidos</span>
-              <span id="dash-stat-items" class="stat-value violet">0</span>
+              <span class="stat-label">Unidades Vendidas</span>
+              <span id="seller-stat-items" class="stat-value violet">0</span>
             </div>
             <div class="stat-card">
-              <span class="stat-label">Envío Provincias / Lima</span>
-              <span id="dash-stat-locations" class="stat-value">0 / 0</span>
+              <span class="stat-label">Comisión Estimada</span>
+              <span id="seller-stat-comision" class="stat-value green" style="color:var(--color-success)">S/ 0.00</span>
             </div>
           </div>
 
-          <!-- Rankings Panel Leaderboard -->
-          <div class="dashboard-panel">
+          <!-- ADMIN EXECUTIVE DASHBOARD CARDS -->
+          <div id="dash-admin-stats" class="dashboard-stats-grid hidden" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+            <div class="stat-card">
+              <span class="stat-label">Facturación Total</span>
+              <span id="admin-stat-invoiced" class="stat-value cyan" style="font-size:1.5rem;">S/ 0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ventas Validadas</span>
+              <span id="admin-stat-sales" class="stat-value green" style="font-size:1.5rem; color:var(--color-success);">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Unidades Vendidas</span>
+              <span id="admin-stat-items" class="stat-value violet" style="font-size:1.5rem;">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Comisiones Generadas</span>
+              <span id="admin-stat-commissions" class="stat-value gold" style="font-size:1.5rem; color:var(--color-accent);">S/ 0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Cotiz. Pendientes</span>
+              <span id="admin-stat-quotes" class="stat-value" style="font-size:1.5rem; color:var(--text-muted);">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ventas Observadas</span>
+              <span id="admin-stat-observed" class="stat-value" style="font-size:1.5rem; color:var(--color-danger);">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Almacén Pendiente</span>
+              <span id="admin-stat-warehouse" class="stat-value" style="font-size:1.5rem; color:var(--color-secondary);">0</span>
+            </div>
+          </div>
+
+          <!-- WAREHOUSE DASHBOARD CARDS -->
+          <div id="dash-warehouse-stats" class="dashboard-stats-grid hidden">
+            <div class="stat-card">
+              <span class="stat-label">Órdenes Pendientes</span>
+              <span id="wh-stat-pending" class="stat-value gold">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Preparando</span>
+              <span id="wh-stat-preparing" class="stat-value cyan">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Listas para Despacho</span>
+              <span id="wh-stat-ready" class="stat-value green" style="color:var(--color-success)">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Despachadas</span>
+              <span id="wh-stat-dispatched" class="stat-value" style="color:var(--text-muted)">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Incidencias</span>
+              <span id="wh-stat-incidences" class="stat-value red" style="color:var(--color-danger)">0</span>
+            </div>
+          </div>
+
+          <!-- Shared Leaderboard / Recent orders split panel -->
+          <div id="dashboard-ranking-panel" class="dashboard-panel no-print">
             <h3 class="panel-title" style="margin-bottom: 1.25rem;">🏆 Ranking de Ventas por Tiers</h3>
             <div id="rankings-list" class="leaderboard-list">
               <!-- Rendered via JS -->
@@ -190,80 +176,216 @@
         </div>
       </div>
 
-      <!-- ==================== VIEW 2: REGISTER SALE ==================== -->
-      <div id="view-register-sale" class="view-content hidden">
+      <!-- ==================== VIEW 2: NEW QUOTE (Cart multiproduct) ==================== -->
+      <div id="view-new-quote" class="view-content hidden">
         <div class="view-header">
-          <h2 class="view-title">Registrar Nueva Venta</h2>
-          <p class="view-subtitle">Ingresa el código SKU del producto y selecciona la modalidad de precio para calcular la comisión.</p>
+          <h2 class="view-title">Nueva Cotización</h2>
+          <p class="view-subtitle">Agrega múltiples productos al carrito e ingresa los datos del cliente para finalizar.</p>
         </div>
 
-        <div class="sales-layout">
-          <!-- Left Column form fields -->
-          <div class="dashboard-panel">
+        <div class="sales-layout" style="grid-template-columns: 1fr;">
+          <!-- 1. Product Search & Cart Building -->
+          <div class="dashboard-panel" style="margin-bottom: 2rem;">
+            <h3 class="panel-title" style="margin-bottom: 1rem;">1. AGREGAR PRODUCTOS AL DETALLE</h3>
+            
             <div class="form-group autocomplete-wrapper">
-              <label for="sku-search" class="form-label">CÓDIGO O SKU DEL PRODUCTO</label>
-              <input type="text" id="sku-search" class="form-input" placeholder="Escribe para buscar (ej. Yw/PM-238 o Yw-04)..." autocomplete="off">
-              <div id="autocomplete-results" class="autocomplete-results hidden"></div>
+              <label for="quote-sku-search" class="form-label">Buscar producto por SKU o Nombre</label>
+              <input type="text" id="quote-sku-search" class="form-input" placeholder="Escribe para buscar (ej. Yw/PM-238 o vaso)..." autocomplete="off">
+              <div id="quote-autocomplete-results" class="autocomplete-results hidden"></div>
             </div>
 
-            <!-- Detail Box of selected product -->
-            <div id="selected-product-card" class="selected-product-card hidden">
-              <div id="selected-product-image" class="selected-product-image">🧸</div>
-              <div class="selected-product-details">
-                <span id="selected-product-sku" style="font-size:0.75rem; color:var(--color-secondary); font-weight:700;">SKU</span>
-                <div id="selected-product-name" class="selected-product-name">Descripción del Producto</div>
-                <div class="selected-product-meta">
-                  <span id="selected-product-category" class="badge-tag">Categoría</span>
-                  <span id="selected-product-packing">Packing: 1 ud</span>
+            <!-- Cart Table -->
+            <div style="margin-top: 1.5rem;">
+              <h4 class="form-label" style="margin-bottom: 0.75rem;">Carrito Comercial</h4>
+              <div class="table-container">
+                <table class="sales-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 80px;">Foto</th>
+                      <th>SKU</th>
+                      <th>Descripción</th>
+                      <th>Modalidad de Precio</th>
+                      <th style="width: 140px; text-align: center;">Cantidad</th>
+                      <th style="text-align: right;">Precio Unit.</th>
+                      <th style="text-align: right;">Subtotal</th>
+                      <th style="width: 60px; text-align: center;">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cart-table-body">
+                    <!-- Dynamic Cart Lines -->
+                    <tr>
+                      <td colspan="8" style="text-align: center; color: var(--text-dark); padding: 2rem;">
+                        El carrito está vacío. Utiliza el buscador para agregar productos.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Cart Totals summary row -->
+              <div class="calc-preview-card" style="margin-top: 1rem; border-style: solid;">
+                <div class="calc-preview-details">
+                  <span class="calc-preview-label">Monto Total Cotizado</span>
+                  <span id="cart-total-amount" class="calc-preview-total" style="font-size: 1.5rem;">S/ 0.00</span>
+                </div>
+                <div class="calc-preview-commission">
+                  <span class="calc-preview-label">Comisión Estimada Total</span>
+                  <span id="cart-total-commission" class="commission-badge" style="font-size: 1.25rem;">S/ 0.00</span>
                 </div>
               </div>
             </div>
 
-            <!-- Price Option selectors -->
-            <div class="form-group">
-              <label class="form-label">MODALIDAD DE COMPRA Y PRECIO</label>
-              <div id="modality-grid" class="modality-grid">
-                <div style="grid-column: 1 / -1; text-align: center; color: var(--text-dark); padding: 1.5rem; font-size: 0.85rem;">
-                  Busca y selecciona un producto para visualizar sus opciones de precios
-                </div>
-              </div>
-            </div>
-
-            <!-- Destination Lima vs Provincia -->
-            <div class="form-group">
-              <label class="form-label">DESTINO DE ENVÍO</label>
-              <div class="destination-group">
-                <button type="button" id="dest-lima" class="destination-btn active">Lima</button>
-                <button type="button" id="dest-provincia" class="destination-btn">Provincia</button>
-              </div>
-            </div>
-
-            <!-- Quantity -->
-            <div class="form-group">
-              <label for="quantity-input" class="form-label">CANTIDAD VENDIDA</label>
-              <input type="number" id="quantity-input" class="form-input" min="1" value="1">
-            </div>
-
-            <!-- Invoice Preview calculations -->
-            <div class="calc-preview-card">
-              <div class="calc-preview-details">
-                <span class="calc-preview-label">Monto de Venta Proyectado</span>
-                <span id="preview-total" class="calc-preview-total">S/ 0.00</span>
-              </div>
-              <div class="calc-preview-commission">
-                <span class="calc-preview-label">Comisión Estimada</span>
-                <span id="preview-commission" class="commission-badge">S/ 0.00</span>
-              </div>
-            </div>
-
-            <button type="button" id="btn-register-sale" class="btn-primary" style="margin-top: 1rem;">
-              <span>Registrar Venta</span>
+            <button type="button" id="btn-cart-continue" class="btn-primary" style="margin-top: 1.5rem; max-width: 250px; margin-left: auto;">
+              <span>Continuar con Datos de Cliente ➜</span>
             </button>
+          </div>
+
+          <!-- 2. Customer Details Form (Hidden initially, shown when continue clicked) -->
+          <div id="panel-customer-details" class="dashboard-panel hidden" style="margin-bottom: 2rem;">
+            <h3 class="panel-title" style="margin-bottom: 1.25rem;">2. DATOS DE DESPACHO Y CLIENTE</h3>
+            
+            <div class="form-row">
+              <div class="form-group">
+                <label for="cust-name" class="form-label">Nombre / Razón Social *</label>
+                <input type="text" id="cust-name" class="form-input" required placeholder="ej: Juan Pérez o Comercial Juanita">
+              </div>
+              <div class="form-group">
+                <label for="cust-doc" class="form-label">DNI / RUC (Opcional)</label>
+                <input type="text" id="cust-doc" class="form-input" placeholder="DNI o RUC">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="cust-phone" class="form-label">Teléfono / Celular *</label>
+                <input type="text" id="cust-phone" class="form-input" required placeholder="ej: 987654321">
+              </div>
+              <div class="form-group">
+                <label for="cust-type" class="form-label">Tipo de Cliente</label>
+                <select id="cust-type" class="category-select" style="width:100%; height:45px;">
+                  <option value="Minorista">Minorista</option>
+                  <option value="Mayorista">Mayorista / Lista</option>
+                  <option value="Distribuidor">Distribuidor</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="cust-dep" class="form-label">Departamento *</label>
+                <input type="text" id="cust-dep" class="form-input" required placeholder="ej: Junín">
+              </div>
+              <div class="form-group">
+                <label for="cust-prov" class="form-label">Provincia *</label>
+                <input type="text" id="cust-prov" class="form-input" required placeholder="ej: Huancayo">
+              </div>
+              <div class="form-group">
+                <label for="cust-dist" class="form-label">Distrito *</label>
+                <input type="text" id="cust-dist" class="form-input" required placeholder="ej: El Tambo">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="cust-address" class="form-label">Dirección *</label>
+              <input type="text" id="cust-address" class="form-input" required placeholder="Calle, Av, Nro, Dpto">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="cust-ref" class="form-label">Referencia Logística</label>
+                <input type="text" id="cust-ref" class="form-input" placeholder="ej: Frente a plaza de armas">
+              </div>
+              <div class="form-group">
+                <label for="cust-agency" class="form-label">Agencia de Envío *</label>
+                <input type="text" id="cust-agency" class="form-input" required placeholder="ej: Shalom, Marvisur, Flores">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="cust-obs" class="form-label">Observaciones del Pedido</label>
+              <textarea id="cust-obs" class="form-input" style="height: 80px; resize: none;" placeholder="Indicaciones adicionales de empaque o envío..."></textarea>
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem; justify-content: flex-end;">
+              <button type="button" id="btn-customer-back" class="btn-secondary" style="max-width: 150px;">
+                <span>⬅ Volver</span>
+              </button>
+              <button type="button" id="btn-save-quote" class="btn-primary" style="max-width: 250px;">
+                <span>Generar Cotización 📋</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 3: QUOTE LIST & DETAIL VIEW ==================== -->
+      <div id="view-quotes" class="view-content hidden">
+        <div id="quotes-list-panel" class="dashboard-panel">
+          <div class="view-header">
+            <h2 class="view-title">Gestión de Cotizaciones</h2>
+            <p class="view-subtitle">Lista de presupuestos comerciales generados por el equipo</p>
+          </div>
+
+          <div class="table-container">
+            <table class="sales-table">
+              <thead>
+                <tr>
+                  <th>Nro Cotización</th>
+                  <th>Fecha</th>
+                  <th>Vendedor</th>
+                  <th>Cliente</th>
+                  <th>Destino</th>
+                  <th>Monto Total</th>
+                  <th>Estado</th>
+                  <th style="width:120px; text-align:center;">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="quotes-table-body">
+                <!-- Dynamically Rendered -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Hidden container that serves as the printable A4 quote template -->
+        <div id="quote-printable-container" class="dashboard-panel hidden" style="margin-top: 2rem; background: #fff; color: #000; padding: 2.5rem; font-family: 'Inter', sans-serif;">
+          <!-- Content injected dynamically for PDF/View -->
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 4: SALES MANAGEMENT (Auditing) ==================== -->
+      <div id="view-sales" class="view-content hidden">
+        <div class="dashboard-panel">
+          <div class="view-header">
+            <h2 class="view-title">Control de Ventas & Comprobantes</h2>
+            <p class="view-subtitle">Módulo de auditoría, validación y control de transacciones</p>
+          </div>
+
+          <div class="table-container">
+            <table class="sales-table">
+              <thead>
+                <tr>
+                  <th>Venta ID</th>
+                  <th>Cotización ID</th>
+                  <th>Vendedor</th>
+                  <th>Cliente</th>
+                  <th>Monto Total</th>
+                  <th>Comisión</th>
+                  <th>Medio de Pago</th>
+                  <th>Estado</th>
+                  <th style="width: 140px; text-align: center;">Auditoría</th>
+                </tr>
+              </thead>
+              <tbody id="sales-table-body">
+                <!-- Dynamic sales list -->
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
 
-      <!-- ==================== VIEW 3: MY WALLET ==================== -->
+      <!-- ==================== VIEW 5: MY WALLET ==================== -->
       <div id="view-wallet" class="view-content hidden">
         <div class="view-header">
           <h2 class="view-title">Mi Billetera Digital</h2>
@@ -304,20 +426,17 @@
 
         <!-- Sales detail log history -->
         <div class="dashboard-panel">
-          <h3 class="panel-title" style="margin-bottom: 1rem;">📋 Historial Detallado de Ventas Comisionadas</h3>
+          <h3 class="panel-title" style="margin-bottom: 1rem;">📋 Historial de Transacciones de Billetera</h3>
           <div class="table-container">
             <table class="sales-table">
               <thead>
                 <tr>
                   <th>Fecha</th>
-                  <th>SKU</th>
-                  <th>Descripción</th>
-                  <th>Cantidad</th>
-                  <th>Modalidad</th>
-                  <th>Precio cobrado</th>
+                  <th>Operación / Concepto</th>
+                  <th>Venta Asociada</th>
                   <th>Monto Venta</th>
-                  <th>Comisión Ganada</th>
-                  <th>Destino</th>
+                  <th>Comisión</th>
+                  <th>Estado</th>
                 </tr>
               </thead>
               <tbody id="wallet-table-body">
@@ -328,15 +447,119 @@
         </div>
       </div>
 
-      <!-- ==================== VIEW 4: PRODUCTS DIRECTORY ==================== -->
+      <!-- ==================== VIEW 6: WAREHOUSE (Almacén) ==================== -->
+      <div id="view-warehouse" class="view-content hidden">
+        <div class="dashboard-panel">
+          <div class="view-header">
+            <h2 id="warehouse-view-title" class="view-title">Órdenes de Almacén</h2>
+            <p class="view-subtitle">Listado y preparación logística de pedidos y embalajes</p>
+          </div>
+
+          <div class="table-container">
+            <table class="sales-table">
+              <thead>
+                <tr>
+                  <th>Orden ID</th>
+                  <th>Venta ID</th>
+                  <th>Fecha</th>
+                  <th>Vendedor</th>
+                  <th>Cliente</th>
+                  <th>Destino</th>
+                  <th>Uds Totales</th>
+                  <th>Estado</th>
+                  <th style="width:140px; text-align:center;">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="warehouse-table-body">
+                <!-- Dynamic warehouse list -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 7: USER MANAGEMENT (Vendedores) ==================== -->
+      <div id="view-users" class="view-content hidden">
+        <div class="profile-layout" style="grid-template-columns: 1fr 380px;">
+          <!-- Users List -->
+          <div class="dashboard-panel">
+            <h3 class="panel-title" style="margin-bottom: 1rem;">Gestión de Personal</h3>
+            <div class="table-container">
+              <table class="sales-table">
+                <thead>
+                  <tr>
+                    <th>Avatar</th>
+                    <th>Usuario</th>
+                    <th>Nombre Real</th>
+                    <th>Pseudónimo</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Cambiar Rol</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-table-body">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Create User Box -->
+          <div class="dashboard-panel">
+            <h3 class="panel-title" style="margin-bottom: 1.25rem;">Crear Nuevo Personal</h3>
+            <form id="admin-create-user-form" style="display: flex; flex-direction: column; gap: 1rem;">
+              <div class="form-group">
+                <label for="create-username" class="form-label">Nombre de Usuario (Login)</label>
+                <input type="text" id="create-username" class="form-input" placeholder="ej: carlos" required autocomplete="username">
+              </div>
+              <div class="form-group">
+                <label for="create-name" class="form-label">Nombre Completo</label>
+                <input type="text" id="create-name" class="form-input" placeholder="ej: Carlos Ruiz" required autocomplete="name">
+              </div>
+              <div class="form-group">
+                <label for="create-pseudonym" class="form-label">Pseudónimo (Ranking)</label>
+                <input type="text" id="create-pseudonym" class="form-input" placeholder="ej: CarlitosR" required autocomplete="nickname">
+              </div>
+              <div class="form-group">
+                <label for="create-password" class="form-label">Contraseña Temporal</label>
+                <input type="password" id="create-password" class="form-input" placeholder="••••••••" required autocomplete="new-password">
+              </div>
+              <div class="form-group">
+                <label for="create-role" class="form-label">Rol de Acceso</label>
+                <select id="create-role" class="category-select" style="width:100%; height:45px;" required>
+                  <option value="VENDEDOR">Vendedor</option>
+                  <option value="ADMIN">Administrador</option>
+                  <option value="ALMACEN">Personal de Almacén</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Avatar Emoji</label>
+                <input type="hidden" id="create-selected-emoji" value="👤">
+                <div class="emoji-grid" style="grid-template-columns: repeat(6, 1fr);">
+                  <button type="button" class="emoji-btn create-emoji selected" data-emoji="👤">👤</button>
+                  <button type="button" class="emoji-btn create-emoji" data-emoji="🤵">🤵</button>
+                  <button type="button" class="emoji-btn create-emoji" data-emoji="👩‍💼">👩‍💼</button>
+                  <button type="button" class="emoji-btn create-emoji" data-emoji="🦊">🦊</button>
+                  <button type="button" class="emoji-btn create-emoji" data-emoji="🚀">🚀</button>
+                  <button type="button" class="emoji-btn create-emoji" data-emoji="💼">💼</button>
+                </div>
+              </div>
+              <button type="submit" class="btn-primary" style="margin-top: 1rem;">
+                <span>Crear Usuario</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 8: PRODUCTS CATALOG ==================== -->
       <div id="view-catalog" class="view-content hidden">
         <div class="view-header">
-          <h2 class="view-title">Catálogo de Productos</h2>
-          <p class="view-subtitle">Visualiza la lista general de productos y sube sus fotos referenciales de forma manual.</p>
+          <h2 class="view-title">Catálogo de Productos & Biblioteca</h2>
+          <p class="view-subtitle">Visualiza la lista general de productos y administra la multimedia de la ficha técnica.</p>
         </div>
 
         <div class="dashboard-panel">
-          
           <!-- Filters row -->
           <div class="products-filter-row">
             <input type="text" id="catalog-search" class="form-input catalog-search-input" placeholder="Buscar por SKU o descripción de producto...">
@@ -357,15 +580,76 @@
             <button id="btn-catalog-next" class="btn-page" disabled>Siguiente</button>
           </div>
 
-          <!-- Hidden Input for manual photo uploading (shared across product cards) -->
+          <!-- Hidden Inputs for manual media uploading (shared across product cards) -->
           <input type="file" id="product-image-uploader" style="display:none" accept="image/*">
+          <input type="file" id="product-additional-images-uploader" style="display:none" accept="image/*" multiple>
+          <input type="file" id="product-video-uploader" style="display:none" accept="video/*" multiple>
         </div>
       </div>
 
-      <!-- ==================== VIEW 5: MY PROFILE ==================== -->
+      <!-- ==================== VIEW 9: INCIDENCIAS (Incidents) ==================== -->
+      <div id="view-incidencias" class="view-content hidden">
+        <div class="dashboard-panel">
+          <div class="view-header">
+            <h2 class="view-title">Incidencias de Almacén</h2>
+            <p class="view-subtitle">Control y seguimiento de errores y faltantes de stock</p>
+          </div>
+
+          <div class="table-container">
+            <table class="sales-table">
+              <thead>
+                <tr>
+                  <th>Orden ID</th>
+                  <th>Fecha Reporte</th>
+                  <th>Reportado por</th>
+                  <th>Cliente</th>
+                  <th>Tipo Incidencia</th>
+                  <th>Descripción / Observaciones</th>
+                  <th>Estado Orden</th>
+                </tr>
+              </thead>
+              <tbody id="incidencias-table-body">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 10: AUDITORÍA (Audit Logs) ==================== -->
+      <div id="view-auditoria" class="view-content hidden">
+        <div class="dashboard-panel">
+          <div class="view-header">
+            <h2 class="view-title">Bitácora de Auditoría</h2>
+            <p class="view-subtitle">Historial inmutable de acciones críticas ejecutadas en el sistema</p>
+          </div>
+
+          <div class="table-container">
+            <table class="sales-table">
+              <thead>
+                <tr>
+                  <th>Fecha/Hora</th>
+                  <th>Usuario</th>
+                  <th>Acción</th>
+                  <th>Entidad</th>
+                  <th>Entidad ID</th>
+                  <th>Est. Anterior</th>
+                  <th>Est. Nuevo</th>
+                  <th>Motivo / Detalle</th>
+                </tr>
+              </thead>
+              <tbody id="auditoria-table-body">
+                <!-- Dynamically Populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 11: MY PROFILE ==================== -->
       <div id="view-profile" class="view-content hidden">
         <div class="view-header">
-          <h2 class="view-title">Mi Perfil de Vendedor</h2>
+          <h2 class="view-title">Mi Perfil</h2>
           <p class="view-subtitle">Edita tus datos personales, pseudónimo para el ranking y foto de perfil.</p>
         </div>
 
@@ -424,6 +708,265 @@
 
     </div>
 
+  </div>
+
+  <!-- ==================== SYSTEM MODALS ==================== -->
+  
+  <!-- Modal: View Quote Detail / Action -->
+  <div id="modal-quote-details" class="modal-wrapper-custom hidden no-print">
+    <div class="modal-card-custom" style="max-width: 850px;">
+      <div class="modal-header-custom">
+        <h3 id="modal-quote-title">Detalle de Cotización</h3>
+        <span class="modal-close-custom" onclick="closeQuoteModal()">&times;</span>
+      </div>
+      <div id="modal-quote-content" class="modal-body-custom" style="max-height: 500px; overflow-y: auto;">
+        <!-- Quote commercial sheet is injected here -->
+      </div>
+      <div class="modal-footer-custom" style="display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" id="btn-modal-quote-pdf" class="btn-secondary" style="max-width: 180px;"><span>Descargar PDF</span></button>
+        <button type="button" id="btn-modal-quote-pay" class="btn-primary" style="max-width: 180px;"><span>Registrar Pago</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Register Payment -->
+  <div id="modal-register-payment" class="modal-wrapper-custom hidden no-print">
+    <div class="modal-card-custom" style="max-width: 500px;">
+      <div class="modal-header-custom">
+        <h3>Registrar Pago de Pedido</h3>
+        <span class="modal-close-custom" onclick="closePaymentModal()">&times;</span>
+      </div>
+      <form id="payment-registration-form" class="modal-body-custom">
+        <input type="hidden" id="pay-quote-id">
+        
+        <div class="form-group">
+          <label for="pay-method" class="form-label">Medio de Pago *</label>
+          <select id="pay-method" class="category-select" style="width: 100%; height:45px;" required>
+            <option value="Yape">Yape</option>
+            <option value="Plin">Plin</option>
+            <option value="Transferencia">Transferencia Bancaria</option>
+            <option value="POS">POS Tarjeta</option>
+            <option value="Efectivo">Efectivo</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="pay-amount" class="form-label">Monto Pagado (S/) *</label>
+          <input type="number" id="pay-amount" class="form-input" step="0.01" required min="0.01">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="pay-operation" class="form-label">Nro de Operación</label>
+            <input type="text" id="pay-operation" class="form-input" placeholder="ej: 184920">
+          </div>
+          <div class="form-group">
+            <label for="pay-bank" class="form-label">Banco</label>
+            <input type="text" id="pay-bank" class="form-input" placeholder="ej: BCP, Interbank">
+          </div>
+        </div>
+
+        <!-- Cash traceable exemption option for admins -->
+        <div id="cash-exemption-group" class="form-group hidden" style="background: rgba(251, 191, 36, 0.05); border: 1px dashed var(--color-accent); padding: 0.8rem; border-radius: 8px;">
+          <label class="form-label" style="color:var(--color-accent);">AUTORIZACIÓN EFECTIVO (ADMIN)</label>
+          <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.8rem; color:#fff;">
+            <input type="checkbox" id="pay-cash-authorized"> Omitir comprobante de pago por depósito/caja
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Comprobante / Captura de Pago *</label>
+          <div class="file-upload-wrapper">
+            <button type="button" class="btn-secondary" id="btn-pay-upload-label">Subir comprobante...</button>
+            <input type="file" id="pay-file-upload" class="file-upload-input" accept="image/*">
+          </div>
+          <div id="pay-image-preview" style="margin-top:0.75rem; max-height:150px; overflow:hidden; border-radius:8px; border:1px solid rgba(255,255,255,0.06); display:none; justify-content:center;">
+            <img src="" id="pay-preview-img" style="max-height:100%; object-fit:contain;">
+          </div>
+          <input type="hidden" id="pay-comprobante-base64">
+        </div>
+
+        <div class="form-group">
+          <label for="pay-obs" class="form-label">Observaciones de Pago</label>
+          <input type="text" id="pay-obs" class="form-input" placeholder="ej: Captura de pantalla de Yape">
+        </div>
+
+        <button type="submit" class="btn-primary" style="margin-top: 1.5rem; width:100%">
+          <span>Finalizar Venta 💰</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Audit Sale (Admin Validation, Observation, Annulment) -->
+  <div id="modal-audit-sale" class="modal-wrapper-custom hidden no-print">
+    <div class="modal-card-custom" style="max-width: 800px;">
+      <div class="modal-header-custom">
+        <h3>Auditoría de Venta</h3>
+        <span class="modal-close-custom" onclick="closeAuditModal()">&times;</span>
+      </div>
+      <div class="modal-body-custom" style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem;">
+        
+        <!-- Left: Comprobante view -->
+        <div>
+          <h4 class="form-label" style="margin-bottom:0.5rem;">Captura del Comprobante</h4>
+          <div id="audit-comprobante-box" style="width:100%; height:320px; border-radius:12px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; overflow:hidden;">
+            <img id="audit-comprobante-img" src="" style="width:100%; height:100%; object-fit:contain;">
+          </div>
+        </div>
+
+        <!-- Right: Sale details and actions -->
+        <div style="display:flex; flex-direction:column; gap:1rem;">
+          <div>
+            <h4 id="audit-sale-id" style="font-family:var(--font-title); color:var(--color-secondary); font-size:1.4rem;">VTA-000000</h4>
+            <span id="audit-sale-status" class="badge-tag" style="margin-top:0.25rem; display:inline-block;">CONFIRMADA</span>
+          </div>
+
+          <div style="font-size:0.85rem; display:flex; flex-direction:column; gap:0.4rem; border-top:1px solid rgba(255,255,255,0.05); padding-top:0.75rem;">
+            <div><strong>Vendedor:</strong> <span id="audit-sale-seller">Luis</span></div>
+            <div><strong>Cliente:</strong> <span id="audit-sale-customer">Comercial Juanita</span></div>
+            <div><strong>Destino:</strong> <span id="audit-sale-destination">Lima</span></div>
+            <div><strong>Monto Venta:</strong> <span id="audit-sale-amount" style="font-weight:700;">S/ 0.00</span></div>
+            <div><strong>Comisión:</strong> <span id="audit-sale-commission" style="color:var(--color-accent); font-weight:700;">S/ 0.00</span></div>
+            <div><strong>Medio de Pago:</strong> <span id="audit-sale-paymethod">Yape</span></div>
+          </div>
+
+          <!-- Audit Action Form -->
+          <div style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
+            <div class="form-group">
+              <label for="audit-motive" class="form-label">Motivo (Obligatorio para Observar o Anular)</label>
+              <input type="text" id="audit-motive" class="form-input" placeholder="ej: Comprobante no coincide con depósito">
+            </div>
+
+            <div style="display:flex; gap:0.5rem;">
+              <button type="button" id="btn-audit-validate" class="btn-primary" style="flex:1; background:linear-gradient(135deg, var(--color-success) 0%, #065f46 100%);">
+                <span>Validar ✓</span>
+              </button>
+              <button type="button" id="btn-audit-observe" class="btn-primary" style="flex:1; background:linear-gradient(135deg, var(--color-accent) 0%, #92400e 100%);">
+                <span>Observar ⚠</span>
+              </button>
+              <button type="button" id="btn-audit-annul" class="btn-primary" style="flex:1; background:linear-gradient(135deg, var(--color-danger) 0%, #9f1239 100%);">
+                <span>Anular ✗</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Warehouse Order Detail & Picking Sheet -->
+  <div id="modal-warehouse-order" class="modal-wrapper-custom hidden no-print">
+    <div class="modal-card-custom" style="max-width: 800px;">
+      <div class="modal-header-custom">
+        <h3>Detalle de Picking & Envío</h3>
+        <span class="modal-close-custom" onclick="closeWarehouseModal()">&times;</span>
+      </div>
+      <div id="modal-warehouse-content" class="modal-body-custom" style="max-height: 480px; overflow-y: auto;">
+        <!-- Picking details injected here -->
+      </div>
+      <div class="modal-footer-custom" style="display:flex; gap:1rem; justify-content:flex-end;">
+        <button type="button" id="btn-wh-incidence" class="btn-primary" style="max-width:180px; background:linear-gradient(135deg, var(--color-danger) 0%, #9f1239 100%);"><span>Reportar Incidencia</span></button>
+        <button type="button" id="btn-wh-print" class="btn-secondary" style="max-width:150px;"><span>Imprimir Picking</span></button>
+        <button type="button" id="btn-wh-action" class="btn-primary" style="max-width:180px;"><span>Iniciar Preparación</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Report Warehouse Incident -->
+  <div id="modal-warehouse-incidence" class="modal-wrapper-custom hidden no-print">
+    <div class="modal-card-custom" style="max-width: 480px;">
+      <div class="modal-header-custom">
+        <h3>Reportar Incidencia de Almacén</h3>
+        <span class="modal-close-custom" onclick="closeIncidenceModal()">&times;</span>
+      </div>
+      <form id="warehouse-incidence-form" class="modal-body-custom">
+        <input type="hidden" id="inc-order-id">
+        
+        <div class="form-group">
+          <label for="inc-type" class="form-label">Tipo de Incidencia *</label>
+          <select id="inc-type" class="category-select" style="width:100%; height:45px;" required>
+            <option value="Stock insuficiente">Stock insuficiente</option>
+            <option value="Producto faltante">Producto faltante</option>
+            <option value="Producto dañado">Producto dañado / Roto</option>
+            <option value="Código incorrecto">Código incorrecto</option>
+            <option value="Cantidad incorrecta">Cantidad incorrecta</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="inc-obs" class="form-label">Detalles / Observación de Incidencia *</label>
+          <textarea id="inc-obs" class="form-input" style="height:100px; resize:none;" placeholder="Describe detalladamente el problema con el stock o producto..." required></textarea>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top:1.5rem;">
+          <span>Registrar Incidencia ⚠️</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Product Catalogue Detail (Galería + Ficha Técnica) -->
+  <div id="modal-product-detail" class="modal-wrapper-custom hidden no-print">
+    <div class="modal-card-custom" style="max-width: 850px;">
+      <div class="modal-header-custom">
+        <h3 id="detail-product-title">Ficha Técnica de Producto</h3>
+        <span class="modal-close-custom" onclick="closeProductModal()">&times;</span>
+      </div>
+      <div class="modal-body-custom profile-layout" style="grid-template-columns: 1fr 1fr; gap:1.5rem;">
+        
+        <!-- Left Column: Image and Gallery Carousel -->
+        <div style="display:flex; flex-direction:column; gap:1rem;">
+          <div id="detail-img-box" style="width:100%; aspect-ratio:1.2; border-radius:12px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; overflow:hidden;">
+            <!-- Main image or toy icon -->
+          </div>
+          <!-- Gallery Thumbnail list -->
+          <div id="detail-gallery-thumbnails" style="display:flex; gap:0.5rem; overflow-x:auto; padding-bottom:0.25rem;">
+            <!-- Thumbnails -->
+          </div>
+        </div>
+
+        <!-- Right Column: Specs and Videos -->
+        <div style="display:flex; flex-direction:column; gap:1rem;">
+          <div>
+            <h4 id="detail-product-name" style="font-family:var(--font-title); font-size:1.3rem; color:#fff; font-weight:700;">Excavadora RC</h4>
+            <span id="detail-product-sku" style="font-family:var(--font-title); color:var(--color-secondary); font-weight:700;">SKU: KS-29</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; font-size:0.85rem; background:rgba(255,255,255,0.01); border:1px solid rgba(255,255,255,0.03); border-radius:8px; padding:0.75rem;">
+            <div><strong>Categoría:</strong> <span id="detail-product-cat">TIKIS</span></div>
+            <div><strong>Unidades por caja:</strong> <span id="detail-product-packing">24</span></div>
+            <div><strong>Precio Caja:</strong> <span id="detail-price-caja">S/ 0.00</span></div>
+            <div><strong>Precio Mayor:</strong> <span id="detail-price-mayor">S/ 0.00</span></div>
+            <div><strong>Precio Minorista:</strong> <span id="detail-price-minorista">S/ 0.00</span></div>
+            <div><strong>Ventas Web:</strong> <span id="detail-price-web">S/ 0.00</span></div>
+          </div>
+
+          <!-- Video gallery -->
+          <div>
+            <h4 class="form-label" style="margin-bottom:0.5rem;">Videos Referenciales</h4>
+            <div id="detail-videos-list" style="display:flex; flex-direction:column; gap:0.5rem;">
+              <!-- Video list or empty state -->
+            </div>
+          </div>
+
+          <!-- Admin Media Management -->
+          <div id="admin-product-media-controls" class="hidden" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:1rem; margin-top:auto; display:flex; flex-direction:column; gap:0.5rem;">
+            <span class="form-label" style="color:var(--color-secondary);">ADMINISTRAR MULTIMEDIA</span>
+            <div style="display:flex; gap:0.5rem;">
+              <button type="button" id="btn-admin-upload-principal" class="btn-secondary" style="font-size:0.75rem; padding:0.5rem;">Subir Principal</button>
+              <button type="button" id="btn-admin-upload-gallery" class="btn-secondary" style="font-size:0.75rem; padding:0.5rem;">Agregar Galería</button>
+              <button type="button" id="btn-admin-upload-video" class="btn-secondary" style="font-size:0.75rem; padding:0.5rem;">Subir Video</button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
   </div>
 
   <script src="/dashboard.js"></script>

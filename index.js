@@ -152,6 +152,57 @@ if (isStdioMode) {
     }
   }
 
+  // Password hashing helper
+  function hashPassword(password, salt = "casamarket_salt_2026") {
+    if (!password) return "";
+    // PBKDF2 with SHA-256 producing a 128-character hex string
+    return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha256').toString('hex');
+  }
+
+  // Automatic Migration for Users
+  function migrateUsers() {
+    let users = readUsers();
+    let updated = false;
+    
+    users.forEach(u => {
+      // If the password length is not 128 characters (our SHA-256 PBKDF2 output length), it is in plain text
+      if (!u.password || u.password.length !== 128) {
+        console.error(`Migrating password for user: ${u.username}`);
+        u.password = hashPassword(u.password);
+        updated = true;
+      }
+      if (!u.rol) {
+        u.rol = u.username.toLowerCase() === 'admin' ? 'ADMIN' : 'VENDEDOR';
+        updated = true;
+      }
+      if (u.activo === undefined) {
+        u.activo = true;
+        updated = true;
+      }
+    });
+
+    // Check if Admin exists
+    const hasAdmin = users.some(u => u.username.toLowerCase() === 'admin');
+    if (!hasAdmin) {
+      console.error("Creating default admin user...");
+      users.push({
+        username: "admin",
+        name: "Administrador",
+        pseudonym: "Admin",
+        password: hashPassword("admin123"),
+        avatar: "⚙️",
+        rol: "ADMIN",
+        activo: true
+      });
+      updated = true;
+    }
+
+    if (updated) {
+      writeUsers(users);
+    }
+  }
+  migrateUsers();
+
   function readSales() {
     try {
       if (fs.existsSync(SALES_PATH)) {
@@ -170,6 +221,126 @@ if (isStdioMode) {
       console.error("Error writing sales:", e);
     }
   }
+
+  // New paths
+  const QUOTES_PATH = path.join(__dirname, "cotizaciones.json");
+  const WAREHOUSE_PATH = path.join(__dirname, "ordenes_almacen.json");
+  const AUDIT_PATH = path.join(__dirname, "auditoria.json");
+
+  function readQuotes() {
+    try {
+      if (fs.existsSync(QUOTES_PATH)) return JSON.parse(fs.readFileSync(QUOTES_PATH, "utf8"));
+    } catch (e) { console.error("Error reading quotes:", e); }
+    return [];
+  }
+  function writeQuotes(quotes) {
+    try { fs.writeFileSync(QUOTES_PATH, JSON.stringify(quotes, null, 2), "utf8"); }
+    catch (e) { console.error("Error writing quotes:", e); }
+  }
+
+  function readWarehouse() {
+    try {
+      if (fs.existsSync(WAREHOUSE_PATH)) return JSON.parse(fs.readFileSync(WAREHOUSE_PATH, "utf8"));
+    } catch (e) { console.error("Error reading warehouse orders:", e); }
+    return [];
+  }
+  function writeWarehouse(orders) {
+    try { fs.writeFileSync(WAREHOUSE_PATH, JSON.stringify(orders, null, 2), "utf8"); }
+    catch (e) { console.error("Error writing warehouse orders:", e); }
+  }
+
+  function readAudit() {
+    try {
+      if (fs.existsSync(AUDIT_PATH)) return JSON.parse(fs.readFileSync(AUDIT_PATH, "utf8"));
+    } catch (e) { console.error("Error reading audit logs:", e); }
+    return [];
+  }
+  function writeAudit(logs) {
+    try { fs.writeFileSync(AUDIT_PATH, JSON.stringify(logs, null, 2), "utf8"); }
+    catch (e) { console.error("Error writing audit logs:", e); }
+  }
+
+  function logAction(usuario, accion, entidad, entidad_id, estado_anterior, estado_nuevo, motivo = "") {
+    const logs = readAudit();
+    logs.push({
+      id: crypto.randomUUID(),
+      usuario: usuario,
+      accion: accion,
+      fecha: new Date().toISOString(),
+      entidad: entidad,
+      entidad_id: entidad_id,
+      estado_anterior: estado_anterior,
+      estado_nuevo: estado_nuevo,
+      motivo: motivo
+    });
+    writeAudit(logs);
+  }
+
+  // Automatic Migration for Sales
+  function migrateSales() {
+    let sales = readSales();
+    let updated = false;
+
+    sales.forEach((s, idx) => {
+      // 1. Assign sequential visible VTA ID if missing
+      if (!s.visible_id) {
+        s.visible_id = "VTA-" + String(idx + 1).padStart(6, '0');
+        updated = true;
+      }
+      // 2. Set default active status
+      if (!s.estado) {
+        s.estado = "VALIDADA"; // Historical sales are valid by default
+        updated = true;
+      }
+      // 3. Convert single-item structure to multi-item structure
+      if (s.sku && !s.items) {
+        s.items = [{
+          sku: s.sku,
+          description: s.description || s.sku,
+          quantity: s.quantity || 1,
+          modality: s.modality || "minorista",
+          price_selected: s.price_selected || s.total_amount || 0,
+          total_amount: s.total_amount || 0,
+          commission: s.commission || 0
+        }];
+        updated = true;
+      }
+      // 4. Default client info if missing
+      if (!s.customer) {
+        s.customer = {
+          name: "Cliente Histórico",
+          doc: "",
+          phone: "999999999",
+          department: s.destination === "Provincia" ? "Provincia" : "Lima",
+          province: s.destination === "Provincia" ? "Provincia" : "Lima",
+          district: s.destination === "Provincia" ? "Provincia" : "Lima",
+          address: "Dirección Histórica",
+          agency: "Agencia Histórica",
+          type: "Minorista",
+          observations: ""
+        };
+        updated = true;
+      }
+      // 5. Default payment details if missing
+      if (!s.payment) {
+        s.payment = {
+          method: "Otro",
+          amount: s.total_amount,
+          operation: "",
+          bank: "",
+          comprobante_base64: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+          obs: "Migrado de versión anterior"
+        };
+        updated = true;
+      }
+    });
+
+    if (updated) {
+      writeSales(sales);
+      console.error(`Migrated ${sales.length} sales to new multiproduct structure.`);
+    }
+  }
+  migrateSales();
 
   // HTTP Server for the GUI (Dashboard) and remote MCP connections
   const PORT = process.env.PORT || 3000;
@@ -220,55 +391,77 @@ if (isStdioMode) {
       }
     }
 
-    // 1. User Login
+    // 1. User Login (Now requires matching rol and checks active status)
     if (pathname === "/api/auth/login" && req.method === "POST") {
       const body = await parseJsonBody();
-      if (!body || !body.username || !body.password) {
-        sendJson(400, { error: "Faltan datos de usuario y contraseña" });
+      if (!body || !body.username || !body.password || !body.rol) {
+        sendJson(400, { error: "Faltan datos de usuario, contraseña o rol" });
         return;
       }
       const users = readUsers();
-      const user = users.find(u => u.username.toLowerCase() === body.username.toLowerCase() && u.password === body.password);
+      const user = users.find(u => 
+        u.username.toLowerCase() === body.username.toLowerCase() && 
+        u.password === hashPassword(body.password) &&
+        u.rol === body.rol
+      );
       if (!user) {
-        sendJson(401, { error: "Usuario o contraseña incorrectos" });
+        sendJson(401, { error: "Usuario, contraseña o rol incorrectos" });
+        return;
+      }
+      if (user.activo === false) {
+        sendJson(403, { error: "Tu cuenta de usuario ha sido desactivada por el administrador" });
         return;
       }
       sendJson(200, { 
         username: user.username, 
         name: user.name, 
         pseudonym: user.pseudonym || user.name, 
-        avatar: user.avatar 
+        avatar: user.avatar,
+        rol: user.rol
       });
       return;
     }
 
-    // 2. User Register
+    // 2. User Create / Register (Now restricted to ADMIN requester)
     if (pathname === "/api/auth/register" && req.method === "POST") {
       const body = await parseJsonBody();
-      if (!body || !body.username || !body.password || !body.name) {
-        sendJson(400, { error: "Faltan campos requeridos (usuario, nombre, contraseña)" });
+      if (!body || !body.username || !body.password || !body.name || !body.rol || !body.requester) {
+        sendJson(400, { error: "Faltan campos requeridos (usuario, contraseña, nombre, rol, requester)" });
         return;
       }
       const users = readUsers();
+      
+      // Verify requester has ADMIN role
+      const requesterUser = users.find(u => u.username.toLowerCase() === body.requester.toLowerCase());
+      if (!requesterUser || requesterUser.rol !== 'ADMIN') {
+        sendJson(403, { error: "Permiso denegado. Solo administradores pueden crear usuarios." });
+        return;
+      }
+
       const exists = users.some(u => u.username.toLowerCase() === body.username.toLowerCase());
       if (exists) {
         sendJson(400, { error: "El usuario ya existe" });
         return;
       }
+      
       const newUser = {
         username: body.username.toLowerCase().trim(),
         name: body.name.trim(),
         pseudonym: body.pseudonym ? body.pseudonym.trim() : body.name.trim(),
-        password: body.password,
-        avatar: body.avatar || "👤"
+        password: hashPassword(body.password),
+        avatar: body.avatar || "👤",
+        rol: body.rol,
+        activo: true
       };
+      
       users.push(newUser);
       writeUsers(users);
       sendJson(200, { 
         username: newUser.username, 
         name: newUser.name, 
         pseudonym: newUser.pseudonym, 
-        avatar: newUser.avatar 
+        avatar: newUser.avatar,
+        rol: newUser.rol
       });
       return;
     }
@@ -294,7 +487,7 @@ if (isStdioMode) {
         users[userIdx].avatar = body.avatar;
       }
       if (body.password) {
-        users[userIdx].password = body.password;
+        users[userIdx].password = hashPassword(body.password);
       }
       
       writeUsers(users);
@@ -304,9 +497,111 @@ if (isStdioMode) {
           username: users[userIdx].username, 
           name: users[userIdx].name, 
           pseudonym: users[userIdx].pseudonym, 
-          avatar: users[userIdx].avatar 
+          avatar: users[userIdx].avatar,
+          rol: users[userIdx].rol
         } 
       });
+      return;
+    }
+
+    // Admin API: List all users
+    if (pathname === "/api/admin/users" && req.method === "GET") {
+      const requester = parsedUrl.searchParams.get("requester");
+      if (!requester) {
+        sendJson(400, { error: "Falta parámetro 'requester'" });
+        return;
+      }
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === requester.toLowerCase());
+      if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+        sendJson(403, { error: "Permiso denegado. Solo administradores pueden ver usuarios." });
+        return;
+      }
+      
+      // Map users to exclude passwords
+      const safeUsers = users.map(u => ({
+        username: u.username,
+        name: u.name,
+        pseudonym: u.pseudonym,
+        avatar: u.avatar,
+        rol: u.rol,
+        activo: u.activo
+      }));
+      sendJson(200, { success: true, users: safeUsers });
+      return;
+    }
+
+    // Admin API: Toggle User Active Status
+    if (pathname === "/api/admin/toggle-user-active" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.username || body.activo === undefined || !body.requester) {
+        sendJson(400, { error: "Faltan parámetros (username, activo, requester)" });
+        return;
+      }
+      const users = readUsers();
+      
+      // Verify requester has ADMIN role
+      const reqUserObj = users.find(u => u.username.toLowerCase() === body.requester.toLowerCase());
+      if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+        sendJson(403, { error: "Permiso denegado." });
+        return;
+      }
+
+      const userIdx = users.findIndex(u => u.username.toLowerCase() === body.username.toLowerCase());
+      if (userIdx === -1) {
+        sendJson(404, { error: "Usuario no encontrado" });
+        return;
+      }
+      
+      // Cannot deactivate admin themselves
+      if (users[userIdx].username === 'admin' && !body.activo) {
+        sendJson(400, { error: "No se puede desactivar el administrador principal" });
+        return;
+      }
+
+      users[userIdx].activo = !!body.activo;
+      writeUsers(users);
+      sendJson(200, { success: true, username: body.username, activo: users[userIdx].activo });
+      return;
+    }
+
+    // Admin API: Change User Role
+    if (pathname === "/api/admin/change-user-role" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.username || !body.rol || !body.requester) {
+        sendJson(400, { error: "Faltan parámetros (username, rol, requester)" });
+        return;
+      }
+      const users = readUsers();
+      
+      // Verify requester has ADMIN role
+      const reqUserObj = users.find(u => u.username.toLowerCase() === body.requester.toLowerCase());
+      if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+        sendJson(403, { error: "Permiso denegado." });
+        return;
+      }
+
+      const userIdx = users.findIndex(u => u.username.toLowerCase() === body.username.toLowerCase());
+      if (userIdx === -1) {
+        sendJson(404, { error: "Usuario no encontrado" });
+        return;
+      }
+
+      // Cannot change admin role
+      if (users[userIdx].username === 'admin') {
+        sendJson(400, { error: "No se puede cambiar el rol del administrador principal" });
+        return;
+      }
+
+      const validRoles = ["ADMIN", "VENDEDOR", "ALMACEN"];
+      if (!validRoles.includes(body.rol)) {
+        sendJson(400, { error: "Rol inválido" });
+        return;
+      }
+
+      users[userIdx].rol = body.rol;
+      writeUsers(users);
+      sendJson(200, { success: true, username: body.username, rol: users[userIdx].rol });
       return;
     }
 
@@ -420,7 +715,518 @@ if (isStdioMode) {
       return;
     }
 
-    // 5. Register Sale
+    // ==================== NEW PLATFORM COMMERCIAL APIs ====================
+
+    // A1. Create Quote
+    if (pathname === "/api/quotes/create" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.seller || !body.items || !Array.isArray(body.items) || body.items.length === 0 || !body.customer) {
+        sendJson(400, { error: "Faltan campos obligatorios (seller, items, customer)" });
+        return;
+      }
+
+      let total_amount = 0;
+      let total_commission = 0;
+
+      const computedItems = body.items.map(item => {
+        const qty = parseInt(item.quantity, 10) || 1;
+        const price = parseFloat(item.price_selected) || 0;
+        const subtotal = qty * price;
+        
+        let commission = 0;
+        if (['caja', 'mayor', 'mayor_unidad'].includes(item.modality)) {
+          commission = subtotal * 0.01;
+        } else {
+          commission = qty * 2.00;
+        }
+
+        total_amount += subtotal;
+        total_commission += commission;
+
+        return {
+          sku: item.sku,
+          description: item.name,
+          quantity: qty,
+          modality: item.modality,
+          price_selected: price,
+          total_amount: parseFloat(subtotal.toFixed(2)),
+          commission: parseFloat(commission.toFixed(2))
+        };
+      });
+
+      const quotes = readQuotes();
+      const visible_id = "COT-" + String(quotes.length + 1).padStart(6, '0');
+      const newQuote = {
+        id: crypto.randomUUID(),
+        visible_id: visible_id,
+        seller: body.seller.toLowerCase().trim(),
+        date: new Date().toISOString(),
+        items: computedItems,
+        customer: body.customer,
+        total_amount: parseFloat(total_amount.toFixed(2)),
+        total_commission: parseFloat(total_commission.toFixed(2)),
+        estado: "COTIZACIÓN GENERADA"
+      };
+
+      quotes.push(newQuote);
+      writeQuotes(quotes);
+
+      logAction(body.seller, "Creó cotización", "Quote", visible_id, "", "COTIZACIÓN GENERADA");
+      sendJson(200, { success: true, quote: newQuote });
+      return;
+    }
+
+    // A2. List Quotes
+    if (pathname === "/api/quotes/list" && req.method === "GET") {
+      const requester = parsedUrl.searchParams.get("requester");
+      if (!requester) {
+        sendJson(400, { error: "Falta parámetro 'requester'" });
+        return;
+      }
+      
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === requester.toLowerCase());
+      if (!reqUserObj) {
+        sendJson(403, { error: "Acceso denegado" });
+        return;
+      }
+
+      const quotes = readQuotes();
+      quotes.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      if (reqUserObj.rol === 'ADMIN') {
+        sendJson(200, { success: true, quotes });
+      } else {
+        // Sellers only see their own quotes
+        const myQuotes = quotes.filter(q => q.seller.toLowerCase() === requester.toLowerCase());
+        sendJson(200, { success: true, quotes: myQuotes });
+      }
+      return;
+    }
+
+    // A3. Get Quote Details
+    if (pathname === "/api/quotes/detail" && req.method === "GET") {
+      const id = parsedUrl.searchParams.get("id");
+      if (!id) {
+        sendJson(400, { error: "Falta ID de cotización" });
+        return;
+      }
+      const quotes = readQuotes();
+      const quote = quotes.find(q => q.visible_id === id || q.id === id);
+      if (!quote) {
+        sendJson(404, { error: "Cotización no encontrada" });
+        return;
+      }
+      sendJson(200, { success: true, quote });
+      return;
+    }
+
+    // A4. Register Payment & Convert to Sale
+    if (pathname === "/api/sales/register-payment" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.quote_id || !body.seller || !body.payment || !body.payment.method || !body.payment.amount) {
+        sendJson(400, { error: "Faltan campos obligatorios para registrar el pago" });
+        return;
+      }
+
+      const quotes = readQuotes();
+      const quoteIdx = quotes.findIndex(q => q.id === body.quote_id || q.visible_id === body.quote_id);
+      if (quoteIdx === -1) {
+        sendJson(404, { error: "Cotización no encontrada" });
+        return;
+      }
+      const quote = quotes[quoteIdx];
+
+      // Exemption check: require receipt except if payment method is Efectivo and has admin bypass
+      const isCash = body.payment.method === 'Efectivo';
+      const needsReceipt = !isCash || !body.payment.cash_authorized;
+      if (needsReceipt && !body.payment.comprobante_base64) {
+        sendJson(400, { error: "El comprobante de pago es obligatorio para confirmar la venta." });
+        return;
+      }
+
+      let hash = "";
+      let duplicateWarning = "";
+
+      if (body.payment.comprobante_base64) {
+        // Calculate hash of file to check duplicates
+        hash = crypto.createHash('sha256').update(body.payment.comprobante_base64).digest('hex');
+        
+        const salesDb = readSales();
+        const duplicate = salesDb.find(s => s.payment && s.payment.comprobante_hash === hash);
+        if (duplicate) {
+          duplicateWarning = `Este comprobante ya fue utilizado anteriormente en ${duplicate.visible_id}.`;
+        }
+      }
+
+      // Convert to Sale
+      const sales = readSales();
+      const visible_vta_id = "VTA-" + String(sales.length + 1).padStart(6, '0');
+      
+      const newSale = {
+        id: crypto.randomUUID(),
+        visible_id: visible_vta_id,
+        quote_id: quote.visible_id,
+        seller: quote.seller,
+        date: new Date().toISOString(),
+        customer: quote.customer,
+        items: quote.items,
+        total_amount: quote.total_amount,
+        commission: quote.total_commission,
+        destination: (quote.customer.department.toLowerCase() !== 'lima' && quote.customer.department.toLowerCase() !== 'callao') ? 'Provincia' : 'Lima',
+        payment: {
+          method: body.payment.method,
+          amount: parseFloat(body.payment.amount),
+          operation: body.payment.operation || "",
+          bank: body.payment.bank || "",
+          comprobante_base64: body.payment.comprobante_base64 || "",
+          comprobante_hash: hash,
+          duplicate_warning: duplicateWarning,
+          obs: body.payment.obs || ""
+        },
+        estado: "CONFIRMADA" // Automatically confirmed, available for post-audit
+      };
+
+      sales.push(newSale);
+      writeSales(sales);
+
+      // Create Warehouse Order
+      const warehouseOrders = readWarehouse();
+      const visible_ord_id = "ORD-" + String(warehouseOrders.length + 1).padStart(6, '0');
+      const totalUnits = quote.items.reduce((sum, item) => sum + item.quantity, 0);
+
+      const newOrder = {
+        id: crypto.randomUUID(),
+        visible_id: visible_ord_id,
+        sale_id: visible_vta_id,
+        seller: quote.seller,
+        date: new Date().toISOString(),
+        customer: quote.customer,
+        items: quote.items,
+        total_units: totalUnits,
+        estado: "PENDIENTE"
+      };
+
+      warehouseOrders.push(newOrder);
+      writeWarehouse(warehouseOrders);
+
+      // Update Quote Status
+      quotes[quoteIdx].estado = "VENTA CONFIRMADA";
+      writeQuotes(quotes);
+
+      // Logs
+      logAction(body.seller, "Reportó pago de cotización", "Quote", quote.visible_id, quote.estado, "VENTA CONFIRMADA");
+      logAction("System", "Creó venta de cotización", "Sale", visible_vta_id, "", "CONFIRMADA");
+      logAction("System", "Generó orden de almacén", "WarehouseOrder", visible_ord_id, "", "PENDIENTE");
+
+      sendJson(200, { success: true, sale: newSale, order: newOrder });
+      return;
+    }
+
+    // A5. List Sales (Supports filters and requester)
+    if (pathname === "/api/sales/list" && req.method === "GET") {
+      const requester = parsedUrl.searchParams.get("requester");
+      if (!requester) {
+        sendJson(400, { error: "Falta parámetro 'requester'" });
+        return;
+      }
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === requester.toLowerCase());
+      if (!reqUserObj) {
+        sendJson(403, { error: "Acceso denegado" });
+        return;
+      }
+
+      const sales = readSales();
+      sales.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      if (reqUserObj.rol === 'ADMIN') {
+        sendJson(200, { success: true, sales });
+      } else {
+        // Sellers only see their own sales
+        const mySales = sales.filter(s => s.seller.toLowerCase() === requester.toLowerCase());
+        sendJson(200, { success: true, sales: mySales });
+      }
+      return;
+    }
+
+    // A6. Audit Sale (Admin Action: VALIDAR, OBSERVAR, ANULAR)
+    if (pathname === "/api/sales/audit" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.sale_id || !body.action || !body.requester) {
+        sendJson(400, { error: "Faltan parámetros obligatorios (sale_id, action, requester)" });
+        return;
+      }
+
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === body.requester.toLowerCase());
+      if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+        sendJson(403, { error: "Acceso denegado. Solo administradores pueden auditar ventas." });
+        return;
+      }
+
+      const sales = readSales();
+      const saleIdx = sales.findIndex(s => s.id === body.sale_id || s.visible_id === body.sale_id);
+      if (saleIdx === -1) {
+        sendJson(404, { error: "Venta no encontrada" });
+        return;
+      }
+      
+      const sale = sales[saleIdx];
+      const previousState = sale.estado;
+      const motive = body.motive || "";
+
+      if (body.action === 'VALIDAR') {
+        sales[saleIdx].estado = "VALIDADA";
+        writeSales(sales);
+
+        logAction(body.requester, "Validó venta", "Sale", sale.visible_id, previousState, "VALIDADA");
+        sendJson(200, { success: true, sale: sales[saleIdx] });
+      } 
+      else if (body.action === 'OBSERVAR') {
+        if (!motive) {
+          sendJson(400, { error: "Se requiere un motivo para observar la venta." });
+          return;
+        }
+        sales[saleIdx].estado = "OBSERVADA";
+        sales[saleIdx].observada_por = body.requester;
+        sales[saleIdx].observacion_motivo = motive;
+        sales[saleIdx].observada_fecha = new Date().toISOString();
+        writeSales(sales);
+
+        // Alert warehouse by setting incidence
+        const warehouse = readWarehouse();
+        const whIdx = warehouse.findIndex(w => w.sale_id === sale.visible_id);
+        if (whIdx !== -1 && warehouse[whIdx].estado !== 'DESPACHADO') {
+          warehouse[whIdx].estado = "INCIDENCIA";
+          warehouse[whIdx].incidencia_motivo = `Pedido detenido por auditoría: ${motive}`;
+          writeWarehouse(warehouse);
+          logAction("System", "Alerta: orden de almacén detenida por observación de venta", "WarehouseOrder", warehouse[whIdx].visible_id, "", "INCIDENCIA");
+        }
+
+        logAction(body.requester, "Observó venta", "Sale", sale.visible_id, previousState, "OBSERVADA", motive);
+        sendJson(200, { success: true, sale: sales[saleIdx] });
+      } 
+      else if (body.action === 'ANULAR') {
+        if (!motive) {
+          sendJson(400, { error: "Se requiere un motivo para anular la venta." });
+          return;
+        }
+        sales[saleIdx].estado = "ANULADA";
+        sales[saleIdx].anulada_por = body.requester;
+        sales[saleIdx].anulacion_motivo = motive;
+        sales[saleIdx].anulada_fecha = new Date().toISOString();
+        writeSales(sales);
+
+        // Cancel / Bloquear Almacén
+        const warehouse = readWarehouse();
+        const whIdx = warehouse.findIndex(w => w.sale_id === sale.visible_id);
+        if (whIdx !== -1) {
+          const whState = warehouse[whIdx].estado;
+          if (whState === 'PENDIENTE') {
+            warehouse[whIdx].estado = "CANCELADO";
+            logAction("System", "Orden de almacén cancelada por anulación de venta", "WarehouseOrder", warehouse[whIdx].visible_id, whState, "CANCELADO");
+          } else if (['PREPARANDO', 'LISTO'].includes(whState)) {
+            warehouse[whIdx].estado = "INCIDENCIA";
+            warehouse[whIdx].incidencia_motivo = `DETENER PEDIDO - VENTA ANULADA: ${motive}`;
+            logAction("System", "Preparación de almacén detenida por anulación de venta", "WarehouseOrder", warehouse[whIdx].visible_id, whState, "INCIDENCIA");
+          }
+          writeWarehouse(warehouse);
+        }
+
+        logAction(body.requester, "Anuló venta", "Sale", sale.visible_id, previousState, "ANULADA", motive);
+        sendJson(200, { success: true, sale: sales[saleIdx] });
+      } 
+      else {
+        sendJson(400, { error: "Acción de auditoría inválida" });
+      }
+      return;
+    }
+
+    // A7. List Warehouse Orders (For Almacén Dashboard)
+    if (pathname === "/api/warehouse/orders" && req.method === "GET") {
+      const requester = parsedUrl.searchParams.get("requester");
+      if (!requester) {
+        sendJson(400, { error: "Falta parámetro 'requester'" });
+        return;
+      }
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === requester.toLowerCase());
+      if (!reqUserObj || !['ADMIN', 'ALMACEN'].includes(reqUserObj.rol)) {
+        sendJson(403, { error: "Acceso denegado. Permisos insuficientes." });
+        return;
+      }
+
+      const orders = readWarehouse();
+      orders.sort((a, b) => new Date(b.date) - new Date(a.date));
+      sendJson(200, { success: true, orders });
+      return;
+    }
+
+    // A8. Update Warehouse Order Status
+    if (pathname === "/api/warehouse/update-status" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.order_id || !body.status || !body.operator) {
+        sendJson(400, { error: "Faltan parámetros (order_id, status, operator)" });
+        return;
+      }
+
+      const users = readUsers();
+      const operatorUser = users.find(u => u.username.toLowerCase() === body.operator.toLowerCase());
+      if (!operatorUser || !['ADMIN', 'ALMACEN'].includes(operatorUser.rol)) {
+        sendJson(403, { error: "Acceso denegado. Permisos de operador insuficientes." });
+        return;
+      }
+
+      const orders = readWarehouse();
+      const ordIdx = orders.findIndex(o => o.id === body.order_id || o.visible_id === body.order_id);
+      if (ordIdx === -1) {
+        sendJson(404, { error: "Orden de almacén no encontrada" });
+        return;
+      }
+
+      const order = orders[ordIdx];
+      const previousState = order.estado;
+
+      if (body.status === 'INCIDENCIA') {
+        if (!body.incidencia_tipo || !body.incidencia_obs) {
+          sendJson(400, { error: "Se requiere tipo y observaciones para reportar la incidencia." });
+          return;
+        }
+        orders[ordIdx].estado = "INCIDENCIA";
+        orders[ordIdx].incidencia_tipo = body.incidencia_tipo;
+        orders[ordIdx].incidencia_motivo = body.incidencia_obs;
+        orders[ordIdx].incidencia_operador = body.operator;
+        orders[ordIdx].incidencia_fecha = new Date().toISOString();
+        writeWarehouse(orders);
+
+        logAction(body.operator, "Reportó incidencia de almacén", "WarehouseOrder", order.visible_id, previousState, "INCIDENCIA", `${body.incidencia_tipo}: ${body.incidencia_obs}`);
+        sendJson(200, { success: true, order: orders[ordIdx] });
+      } 
+      else {
+        const validStates = ["PENDIENTE", "PREPARANDO", "LISTO", "DESPACHADO"];
+        if (!validStates.includes(body.status)) {
+          sendJson(400, { error: "Estado de almacén inválido" });
+          return;
+        }
+
+        orders[ordIdx].estado = body.status;
+        orders[ordIdx].operador = body.operator;
+        orders[ordIdx].operado_fecha = new Date().toISOString();
+        writeWarehouse(orders);
+
+        logAction(body.operator, `Marcó orden como ${body.status}`, "WarehouseOrder", order.visible_id, previousState, body.status);
+        sendJson(200, { success: true, order: orders[ordIdx] });
+      }
+      return;
+    }
+
+    // A9. Get Audit Logs
+    if (pathname === "/api/admin/audit-logs" && req.method === "GET") {
+      const requester = parsedUrl.searchParams.get("requester");
+      if (!requester) {
+        sendJson(400, { error: "Falta parámetro 'requester'" });
+        return;
+      }
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === requester.toLowerCase());
+      if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+        sendJson(403, { error: "Acceso denegado." });
+        return;
+      }
+
+      const logs = readAudit();
+      logs.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+      sendJson(200, { success: true, logs });
+      return;
+    }
+
+    // A10. Catalog: Set Product Units Per Box (Packing)
+    if (pathname === "/api/admin/products/update-packing" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.sku || body.packing === undefined || !body.requester) {
+        sendJson(400, { error: "Faltan parámetros (sku, packing, requester)" });
+        return;
+      }
+
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === body.requester.toLowerCase());
+      if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+        sendJson(403, { error: "Acceso denegado." });
+        return;
+      }
+
+      if (productsCache.length === 0) {
+        loadProductsCache();
+      }
+
+      const pIdx = productsCache.findIndex(p => p.sku === body.sku);
+      if (pIdx === -1) {
+        sendJson(404, { error: "Producto no encontrado" });
+        return;
+      }
+
+      productsCache[pIdx].packing = parseInt(body.packing, 10) || 1;
+      
+      try {
+        fs.writeFileSync(PRODUCTS_DB_PATH, JSON.stringify(productsCache, null, 2), "utf8");
+        logAction(body.requester, `Modificó packing de producto a ${body.packing}`, "Product", body.sku, "", "");
+        sendJson(200, { success: true, sku: body.sku, packing: productsCache[pIdx].packing });
+      } catch (err) {
+        sendJson(500, { error: "Error al guardar packing" });
+      }
+      return;
+    }
+
+    // A11. Catalog: Upload Additional Product Media (Gallery Pictures & Videos)
+    if (pathname === "/api/admin/products/media" && req.method === "POST") {
+      const body = await parseJsonBody();
+      if (!body || !body.sku || !body.type || !body.content || !body.requester) {
+        sendJson(400, { error: "Faltan parámetros (sku, type [image|video], content, requester)" });
+        return;
+      }
+
+      const users = readUsers();
+      const reqUserObj = users.find(u => u.username.toLowerCase() === body.requester.toLowerCase());
+      if (!reqUserObj || reqUserObj.rol !== 'ADMIN') {
+        sendJson(403, { error: "Acceso denegado." });
+        return;
+      }
+
+      if (productsCache.length === 0) {
+        loadProductsCache();
+      }
+
+      const pIdx = productsCache.findIndex(p => p.sku === body.sku);
+      if (pIdx === -1) {
+        sendJson(404, { error: "Producto no encontrado" });
+        return;
+      }
+
+      const prod = productsCache[pIdx];
+
+      if (body.type === 'image') {
+        if (!prod.imagenes_adicionales) prod.imagenes_adicionales = [];
+        prod.imagenes_adicionales.push(body.content);
+      } else if (body.type === 'video') {
+        if (!prod.videos) prod.videos = [];
+        prod.videos.push(body.content);
+      } else {
+        sendJson(400, { error: "Tipo de multimedia inválido" });
+        return;
+      }
+
+      try {
+        fs.writeFileSync(PRODUCTS_DB_PATH, JSON.stringify(productsCache, null, 2), "utf8");
+        logAction(body.requester, `Agregó multimedia (${body.type}) a producto`, "Product", body.sku, "", "");
+        sendJson(200, { success: true, product: prod });
+      } catch (err) {
+        sendJson(500, { error: "Error al guardar multimedia" });
+      }
+      return;
+    }
+
+    // 5. Legacy Register Sale (Adapted for Multiproduct schemas compatibility)
     if (pathname === "/api/sales/register" && req.method === "POST") {
       const body = await parseJsonBody();
       if (!body || !body.seller || !body.sku || !body.quantity || !body.modality || !body.price_selected || !body.destination) {
@@ -481,7 +1287,7 @@ if (isStdioMode) {
       return;
     }
 
-    // 6. My Wallet Detail & Balance
+    // 6. My Wallet Detail & Balance (Excludes ANULADA from balance, shows Reversion ledger lines)
     if (pathname === "/api/sales/my-wallet" && req.method === "GET") {
       const username = parsedUrl.searchParams.get("username");
       if (!username) {
@@ -492,11 +1298,38 @@ if (isStdioMode) {
       const mySales = sales.filter(s => s.seller.toLowerCase() === username.toLowerCase());
       mySales.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-      const balance = mySales.reduce((sum, s) => sum + s.commission, 0);
+      // Calculate net active balance excluding annulled sales
+      const balance = mySales.reduce((sum, s) => s.estado === 'ANULADA' ? sum : sum + s.commission, 0);
+
+      // Map sales to dynamic ledger movements
+      const movements = [];
+      mySales.forEach(s => {
+        // Original commission line
+        movements.push({
+          date: s.date,
+          concept: `Comisión de Venta ${s.visible_id}`,
+          sale_id: s.visible_id,
+          total_amount: s.total_amount,
+          commission: s.commission,
+          estado: s.estado
+        });
+
+        // Reversion line if annulled
+        if (s.estado === 'ANULADA') {
+          movements.push({
+            date: s.anulada_fecha || s.date,
+            concept: `Reversión ${s.visible_id} / Venta anulada`,
+            sale_id: s.visible_id,
+            total_amount: -s.total_amount,
+            commission: -s.commission,
+            estado: 'ANULADA'
+          });
+        }
+      });
 
       sendJson(200, {
         balance: parseFloat(balance.toFixed(2)),
-        sales: mySales
+        sales: movements
       });
       return;
     }
@@ -514,25 +1347,43 @@ if (isStdioMode) {
       const mySales = sales.filter(s => s.seller.toLowerCase() === username.toLowerCase());
       mySales.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-      // Map data into structured Excel sheet rows
-      const sheetRows = mySales.map(s => {
+      // Create ledger rows for Excel including reversions
+      const sheetRows = [];
+      mySales.forEach(s => {
         let modalityLabel = 'Mayor';
         if (s.modality === 'caja') modalityLabel = 'Precio x Caja';
         else if (s.modality === 'mayor_unidad') modalityLabel = 'Mayor Unidad';
         else if (s.modality === 'minorista') modalityLabel = 'Minorista';
         else if (s.modality === 'web') modalityLabel = 'Ventas Web';
 
-        return {
+        // Helper to format item details
+        const itemsDetail = s.items ? s.items.map(i => `${i.sku} (${i.quantity})`).join(', ') : s.sku;
+
+        sheetRows.push({
           'Fecha': new Date(s.date).toLocaleDateString('es-PE'),
-          'Código/SKU': s.sku,
-          'Descripción': s.description,
-          'Cantidad': s.quantity,
+          'Venta ID': s.visible_id,
+          'Código/SKU Detalle': itemsDetail,
+          'Cliente': s.customer ? s.customer.name : 'Cliente Histórico',
           'Modalidad': modalityLabel,
-          'Precio Unitario (S/)': s.price_selected,
           'Total Facturado (S/)': s.total_amount,
           'Comisión Ganada (S/)': s.commission,
-          'Destino de Envío': s.destination
-        };
+          'Destino de Envío': s.destination,
+          'Estado': s.estado
+        });
+
+        if (s.estado === 'ANULADA') {
+          sheetRows.push({
+            'Fecha': new Date(s.anulada_fecha || s.date).toLocaleDateString('es-PE'),
+            'Venta ID': s.visible_id,
+            'Código/SKU Detalle': `REVERSIÓN - VENTA ANULADA: ${s.anulacion_motivo || ''}`,
+            'Cliente': s.customer ? s.customer.name : 'Cliente Histórico',
+            'Modalidad': '-',
+            'Total Facturado (S/)': -s.total_amount,
+            'Comisión Ganada (S/)': -s.commission,
+            'Destino de Envío': s.destination,
+            'Estado': 'ANULADA'
+          });
+        }
       });
 
       try {
@@ -555,7 +1406,7 @@ if (isStdioMode) {
       return;
     }
 
-    // 7. Rankings Shared Leaderboard (Without individual commissions, showing Pseudonym)
+    // 7. Rankings Shared Leaderboard (Without individual commissions, showing Pseudonym, excludes ANULADA)
     if (pathname === "/api/sales/rankings" && req.method === "GET") {
       const sales = readSales();
       const users = readUsers();
@@ -575,11 +1426,12 @@ if (isStdioMode) {
         };
       });
 
-      // Accumulate sales
+      // Accumulate sales (Excluding ANULADA)
       sales.forEach(s => {
+        if (s.estado === 'ANULADA') return;
+
         const sellerKey = s.seller.toLowerCase();
         if (!statsMap[sellerKey]) {
-          // If a user registered sales but was deleted or isn't in users, add default
           statsMap[sellerKey] = {
             name: s.seller,
             username: s.seller,
@@ -593,7 +1445,10 @@ if (isStdioMode) {
         }
         const userStats = statsMap[sellerKey];
         userStats.num_sales += 1;
-        userStats.products_sold += s.quantity;
+
+        // Sum quantities from all items inside the sale cart
+        const qty = s.items ? s.items.reduce((sum, item) => sum + item.quantity, 0) : (s.quantity || 1);
+        userStats.products_sold += qty;
         userStats.total_invoiced += s.total_amount;
         if (s.destination === 'Lima') {
           userStats.lima_count += 1;

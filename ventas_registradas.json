@@ -10,7 +10,40 @@
     "price_selected": 22.5,
     "total_amount": 22.5,
     "commission": 2,
-    "destination": "Lima"
+    "destination": "Lima",
+    "visible_id": "VTA-000001",
+    "estado": "VALIDADA",
+    "items": [
+      {
+        "sku": "Yw/KT22-110",
+        "description": "TAZAS DE LOZA 280ML",
+        "quantity": 1,
+        "modality": "minorista",
+        "price_selected": 22.5,
+        "total_amount": 22.5,
+        "commission": 2
+      }
+    ],
+    "customer": {
+      "name": "Cliente Histórico",
+      "doc": "",
+      "phone": "999999999",
+      "department": "Lima",
+      "province": "Lima",
+      "district": "Lima",
+      "address": "Dirección Histórica",
+      "agency": "Agencia Histórica",
+      "type": "Minorista",
+      "observations": ""
+    },
+    "payment": {
+      "method": "Otro",
+      "amount": 22.5,
+      "operation": "",
+      "bank": "",
+      "comprobante_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "obs": "Migrado de versión anterior"
+    }
   },
   {
     "id": "excel_2_b242c0c0-3be1-41fe-981b-ba6ccbf463fb",
@@ -23,7 +56,40 @@
     "price_selected": 75,
     "total_amount": 75,
     "commission": 2,
-    "destination": "Provincia"
+    "destination": "Provincia",
+    "visible_id": "VTA-000002",
+    "estado": "VALIDADA",
+    "items": [
+      {
+        "sku": "Yw-04",
+        "description": "ALEXA KIDS",
+        "quantity": 1,
+        "modality": "minorista",
+        "price_selected": 75,
+        "total_amount": 75,
+        "commission": 2
+      }
+    ],
+    "customer": {
+      "name": "Cliente Histórico",
+      "doc": "",
+      "phone": "999999999",
+      "department": "Provincia",
+      "province": "Provincia",
+      "district": "Provincia",
+      "address": "Dirección Histórica",
+      "agency": "Agencia Histórica",
+      "type": "Minorista",
+      "observations": ""
+    },
+    "payment": {
+      "method": "Otro",
+      "amount": 75,
+      "operation": "",
+      "bank": "",
+      "comprobante_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "obs": "Migrado de versión anterior"
+    }
   },
   {
     "id": "excel_3_196a305d-d949-4ad5-aab1-9e85412a8a8d",
@@ -36,6 +102,39 @@
     "price_selected": 185,
     "total_amount": 185,
     "commission": 2,
-    "destination": "Provincia"
+    "destination": "Provincia",
+    "visible_id": "VTA-000003",
+    "estado": "VALIDADA",
+    "items": [
+      {
+        "sku": "Yw-07",
+        "description": "ROBOT INTELIGENTE",
+        "quantity": 1,
+        "modality": "minorista",
+        "price_selected": 185,
+        "total_amount": 185,
+        "commission": 2
+      }
+    ],
+    "customer": {
+      "name": "Cliente Histórico",
+      "doc": "",
+      "phone": "999999999",
+      "department": "Provincia",
+      "province": "Provincia",
+      "district": "Provincia",
+      "address": "Dirección Histórica",
+      "agency": "Agencia Histórica",
+      "type": "Minorista",
+      "observations": ""
+    },
+    "payment": {
+      "method": "Otro",
+      "amount": 185,
+      "operation": "",
+      "bank": "",
+      "comprobante_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "obs": "Migrado de versión anterior"
+    }
   }
 ]

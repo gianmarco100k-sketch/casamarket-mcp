@@ -2,14 +2,36 @@
   {
     "username": "luis",
     "name": "Luis Barrios",
-    "password": "123",
-    "avatar": "🤵"
+    "password": "b537f83733731090a3f7813235bbd5a204c9b1590184401a9ef00dff2c414ba4ef62d2795303123bac376b5c4d44c6615117254bb18347b09f47a4eebe10fc8b",
+    "avatar": "🤵",
+    "rol": "VENDEDOR",
+    "activo": true
   },
   {
     "username": "maria",
     "name": "Maria Fernandez",
     "pseudonym": "MariQueen",
-    "password": "abc",
-    "avatar": "🦊"
+    "password": "74a270d5c54e6740c8a8dcfba725556a21f9e1b1cd2dca1265081c16f06fe6ccf26a2c97cf58e63ee55596d26c66103de4c04c88a4d3fb2a68978db04a486d1d",
+    "avatar": "🦊",
+    "rol": "VENDEDOR",
+    "activo": true
+  },
+  {
+    "username": "admin",
+    "name": "Administrador",
+    "pseudonym": "Admin",
+    "password": "7726faf3512ceeb9ba5e15f36b3a557456825cbe6bbcd2bc0c41c44d07e079d0c41708c9b9b1c08712b0c491975fbbe9dc5927db31c1dd3f94a24ba3a6cac643",
+    "avatar": "⚙️",
+    "rol": "ADMIN",
+    "activo": true
+  },
+  {
+    "username": "lucia",
+    "name": "Lucia Prado",
+    "pseudonym": "LuPrado",
+    "password": "74a270d5c54e6740c8a8dcfba725556a21f9e1b1cd2dca1265081c16f06fe6ccf26a2c97cf58e63ee55596d26c66103de4c04c88a4d3fb2a68978db04a486d1d",
+    "avatar": "👤",
+    "rol": "ALMACEN",
+    "activo": true
   }
 ]
