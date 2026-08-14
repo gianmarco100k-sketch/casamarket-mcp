@@ -1,453 +1,431 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KASOWA - Control de Stock Rápido</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-color: #0b0c10;
-            --card-bg: rgba(17, 20, 28, 0.75);
-            --border-color: rgba(255, 255, 255, 0.06);
-            --text-primary: #f3f4f6;
-            --text-secondary: #9ca3af;
-            --accent-color: #f5b800;
-            --accent-glow: rgba(245, 184, 0, 0.15);
-            --success-color: #10b981;
-            --warning-color: #f59e0b;
-            --danger-color: #ef4444;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: 'Outfit', sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 2rem 1rem;
-            background-image: 
-                radial-gradient(circle at 10% 20%, rgba(245, 184, 0, 0.06) 0%, transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.04) 0%, transparent 40%);
-            background-attachment: fixed;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 1200px;
-            display: flex;
-            flex-direction: column;
-            gap: 2rem;
-        }
-
-        header {
-            text-align: center;
-            margin-bottom: 1rem;
-        }
-
-        h1 {
-            font-size: 2.8rem;
-            font-weight: 800;
-            background: linear-gradient(135deg, #FFF 0%, #FFB300 50%, #F5B800 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-bottom: 0.5rem;
-            letter-spacing: -0.5px;
-        }
-
-        header p {
-            color: var(--text-secondary);
-            font-size: 1.1rem;
-        }
-
-        .search-card {
-            background: var(--card-bg);
-            backdrop-filter: blur(16px);
-            border: 1px solid var(--border-color);
-            border-radius: 24px;
-            padding: 2rem;
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-            display: flex;
-            flex-direction: column;
-            gap: 2rem;
-            transition: all 0.3s ease;
-        }
-
-        .input-group {
-            position: relative;
-            display: flex;
-            width: 100%;
-        }
-
-        .search-input {
-            width: 100%;
-            padding: 1.2rem 1.5rem 1.2rem 3.2rem;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(245, 184, 0, 0.3);
-            border-radius: 16px;
-            color: #fff;
-            font-family: inherit;
-            font-size: 1.1rem;
-            outline: none;
-            box-shadow: 0 0 15px rgba(245, 184, 0, 0.06);
-            transition: all 0.3s ease;
-        }
-
-        .search-input:focus {
-            border-color: var(--accent-color);
-            background: rgba(255, 255, 255, 0.06);
-            box-shadow: 0 0 20px rgba(245, 184, 0, 0.15), 0 0 0 4px var(--accent-glow);
-        }
-
-        .search-icon {
-            position: absolute;
-            left: 1.25rem;
-            top: 50%;
-            transform: translateY(-50%);
-            display: flex;
-            align-items: center;
-            pointer-events: none;
-            transition: all 0.3s ease;
-        }
-
-        .search-icon svg {
-            stroke: rgba(245, 184, 0, 0.6);
-            transition: all 0.3s ease;
-        }
-
-        .search-input:focus ~ .search-icon svg {
-            stroke: var(--accent-color);
-            filter: drop-shadow(0 0 4px rgba(245, 184, 0, 0.6));
-        }
-
-        .products-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 1.5rem;
-        }
-
-        .product-card {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid var(--border-color);
-            border-radius: 20px;
-            padding: 1.5rem;
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .product-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(135deg, rgba(245, 184, 0, 0.02) 0%, transparent 100%);
-            opacity: 0;
-            transition: opacity 0.3s ease;
-            pointer-events: none;
-        }
-
-        .product-card:hover {
-            transform: translateY(-5px);
-            background: rgba(255, 255, 255, 0.04);
-            border-color: rgba(245, 184, 0, 0.35);
-            box-shadow: 0 10px 30px -10px rgba(245, 184, 0, 0.15);
-        }
-
-        .product-card:hover::before {
-            opacity: 1;
-        }
-
-        .product-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .product-sku {
-            font-size: 0.75rem;
-            color: var(--text-secondary);
-            font-family: monospace;
-            background: rgba(255, 255, 255, 0.05);
-            padding: 0.2rem 0.5rem;
-            border-radius: 6px;
-            width: fit-content;
-            border: 1px solid rgba(255, 255, 255, 0.02);
-        }
-
-        .product-name {
-            font-weight: 600;
-            font-size: 1.2rem;
-            line-height: 1.3;
-            color: var(--text-primary);
-            min-height: 3rem;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        .price-list {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-            margin: 0.25rem 0;
-            padding: 0.75rem 1rem;
-            background: rgba(0, 0, 0, 0.25);
-            border-radius: 14px;
-            border: 1px solid rgba(255, 255, 255, 0.02);
-        }
-
-        .price-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.85rem;
-            align-items: center;
-        }
-
-        .price-label {
-            color: var(--text-secondary);
-        }
-
-        .price-val {
-            font-weight: 600;
-            color: #fff;
-        }
-
-        .price-val.minorista {
-            color: #fcd34d;
-            font-size: 0.95rem;
-        }
-
-        .stock-badge {
-            padding: 0.4rem 0.8rem;
-            border-radius: 10px;
-            font-weight: 600;
-            font-size: 0.8rem;
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
-        }
-
-        .stock-high {
-            background: rgba(16, 185, 129, 0.15);
-            color: var(--success-color);
-            border: 1px solid rgba(16, 185, 129, 0.3);
-        }
-
-        .stock-low {
-            background: rgba(245, 158, 11, 0.15);
-            color: var(--warning-color);
-            border: 1px solid rgba(245, 158, 11, 0.3);
-        }
-
-        .stock-out {
-            background: rgba(239, 68, 68, 0.15);
-            color: var(--danger-color);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-        }
-
-        .pulse {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            display: inline-block;
-        }
-
-        .stock-high .pulse { background-color: var(--success-color); box-shadow: 0 0 8px var(--success-color); }
-        .stock-low .pulse { background-color: var(--warning-color); box-shadow: 0 0 8px var(--warning-color); }
-        .stock-out .pulse { background-color: var(--danger-color); }
-
-        .card-footer {
-            display: flex;
-            justify-content: flex-end;
-            margin-top: auto;
-            padding-top: 0.5rem;
-        }
-
-        .link-btn {
-            background: rgba(255, 255, 255, 0.04);
-            color: var(--text-secondary);
-            border: 1px solid var(--border-color);
-            padding: 0.45rem 0.9rem;
-            border-radius: 10px;
-            text-decoration: none;
-            font-size: 0.8rem;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            transition: all 0.2s ease;
-        }
-
-        .link-btn:hover {
-            background: rgba(245, 184, 0, 0.15);
-            color: #fff;
-            border-color: rgba(245, 184, 0, 0.35);
-        }
-
-        footer {
-            margin-top: auto;
-            padding-top: 2rem;
-            text-align: center;
-            color: var(--text-secondary);
-            font-size: 0.85rem;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kasowa / Yiwu - Ventas y Comisiones</title>
+  <meta name="description" content="Dashboard premium multi-vista de registro de ventas, comisiones e inventario de CasaMarket.">
+  <link rel="stylesheet" href="/index.css">
+  <!-- Load Chart.js for Billetera commissions graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>KASOWA Stock</h1>
-            <p>Buscador de inventario en tiempo real</p>
-        </header>
 
-        <main class="search-card">
-            <div class="input-group">
-                <input type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre o SKU de producto...">
-                <span class="search-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                </span>
+  <!-- ==================== AUTHENTICATION SECTION ==================== -->
+  <div id="auth-section" class="auth-container">
+    
+    <!-- 1. LOGIN FORM CARD -->
+    <form id="login-form" class="auth-card">
+      <div class="auth-header">
+        <h1 class="auth-logo">KASOWA / YIWU</h1>
+        <p class="auth-subtitle">Ingresa para acceder al sistema de comisiones</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="login-user" class="form-label">Usuario</label>
+        <input type="text" id="login-user" class="form-input" placeholder="ej: luis" required autocomplete="username">
+      </div>
+      
+      <div class="form-group">
+        <label for="login-pass" class="form-label">Contraseña</label>
+        <input type="password" id="login-pass" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+      </div>
+      
+      <button type="submit" class="btn-primary">
+        <span>Iniciar Sesión</span>
+      </button>
+      
+      <div class="auth-toggle">
+        ¿Nuevo vendedor? <span id="show-register" class="auth-toggle-link">Regístrate aquí</span>
+      </div>
+    </form>
+
+    <!-- 2. REGISTER FORM CARD -->
+    <form id="register-form" class="auth-card hidden">
+      <div class="auth-header">
+        <h1 class="auth-logo">NUEVO VENDEDOR</h1>
+        <p class="auth-subtitle">Crea tu cuenta de comisiones</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="reg-user" class="form-label">Usuario</label>
+        <input type="text" id="reg-user" class="form-input" placeholder="ej: maria" required autocomplete="username">
+      </div>
+
+      <div class="form-group">
+        <label for="reg-name" class="form-label">Nombre Completo</label>
+        <input type="text" id="reg-name" class="form-input" placeholder="ej: María Fernández" required autocomplete="name">
+      </div>
+
+      <div class="form-group">
+        <label for="reg-pseudonym" class="form-label">Pseudónimo (Para mostrar en Ranking)</label>
+        <input type="text" id="reg-pseudonym" class="form-input" placeholder="ej: MariF" autocomplete="nickname">
+      </div>
+      
+      <div class="form-group">
+        <label for="reg-pass" class="form-label">Contraseña</label>
+        <input type="password" id="reg-pass" class="form-input" placeholder="Mínimo 3 caracteres" required autocomplete="new-password">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Foto de Perfil / Avatar</label>
+        <div class="avatar-selection-container">
+          <div id="avatar-preview" class="avatar-preview-box">👤</div>
+          <input type="hidden" id="selected-emoji" value="👤">
+
+          <!-- Emoji Grid -->
+          <div class="emoji-grid">
+            <button type="button" class="emoji-btn selected" data-emoji="👤">👤</button>
+            <button type="button" class="emoji-btn" data-emoji="🤵">🤵</button>
+            <button type="button" class="emoji-btn" data-emoji="👩‍💼">👩‍💼</button>
+            <button type="button" class="emoji-btn" data-emoji="🦊">🦊</button>
+            <button type="button" class="emoji-btn" data-emoji="🚀">🚀</button>
+            <button type="button" class="emoji-btn" data-emoji="💼">💼</button>
+          </div>
+
+          <!-- Custom picture upload -->
+          <div class="file-upload-wrapper">
+            <button type="button" class="btn-secondary">Subir foto...</button>
+            <input type="file" id="file-upload" class="file-upload-input" accept="image/*">
+          </div>
+        </div>
+      </div>
+      
+      <button type="submit" class="btn-primary">
+        <span>Registrarse y Entrar</span>
+      </button>
+      
+      <div class="auth-toggle">
+        ¿Ya tienes cuenta? <span id="show-login" class="auth-toggle-link">Inicia sesión aquí</span>
+      </div>
+    </form>
+
+  </div>
+
+  <!-- ==================== MAIN DASHBOARD APPLICATION ==================== -->
+  <div id="main-section" class="app-wrapper hidden">
+    
+    <!-- LEFT SIDEBAR NAVIGATION DRAWER -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <div class="sidebar-logo-icon"></div>
+          <span class="sidebar-logo-text">Kasowa / Yiwu</span>
+        </div>
+      </div>
+
+      <!-- User Active badge widget -->
+      <div class="sidebar-user">
+        <div id="sidebar-avatar" class="sidebar-user-avatar">👤</div>
+        <div class="sidebar-user-info">
+          <span id="sidebar-user-name" class="sidebar-user-name">Cargando...</span>
+          <span id="sidebar-user-pseudonym" class="sidebar-user-pseudonym">@pseudonimo</span>
+        </div>
+      </div>
+
+      <!-- Sidebar Menu Options -->
+      <nav class="sidebar-menu">
+        <button id="menu-dashboard" class="menu-item-btn active">
+          <span>📊</span><span class="menu-text">Dashboard</span>
+        </button>
+        <button id="menu-register-sale" class="menu-item-btn">
+          <span>📝</span><span class="menu-text">Registrar Venta</span>
+        </button>
+        <button id="menu-wallet" class="menu-item-btn">
+          <span>👛</span><span class="menu-text">Mi Billetera</span>
+        </button>
+        <button id="menu-catalog" class="menu-item-btn">
+          <span>🧸</span><span class="menu-text">Productos</span>
+        </button>
+        <button id="menu-profile" class="menu-item-btn">
+          <span>⚙️</span><span class="menu-text">Mi Perfil</span>
+        </button>
+        
+        <button id="btn-logout" class="menu-item-btn btn-sidebar-logout">
+          <span>🚪</span><span class="menu-text">Cerrar Sesión</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- RIGHT MAIN WRAPPER FOR ACTIVE VIEW CONTRAINTS -->
+    <div class="main-wrapper">
+      
+      <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+      <div id="view-dashboard" class="view-content">
+        <div class="view-header">
+          <h2 class="view-title">Dashboard de Ventas</h2>
+          <p class="view-subtitle">Resumen compartido del equipo de vendedoras de Kasowa / Yiwu</p>
+        </div>
+
+        <div class="dashboard-grid">
+          
+          <!-- Aggregated Stats Row -->
+          <div class="dashboard-stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Total Invoiced</span>
+              <span id="dash-stat-invoiced" class="stat-value cyan">S/ 0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ventas Registradas</span>
+              <span id="dash-stat-sales" class="stat-value gold">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Productos Vendidos</span>
+              <span id="dash-stat-items" class="stat-value violet">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Envío Provincias / Lima</span>
+              <span id="dash-stat-locations" class="stat-value">0 / 0</span>
+            </div>
+          </div>
+
+          <!-- Rankings Panel Leaderboard -->
+          <div class="dashboard-panel">
+            <h3 class="panel-title" style="margin-bottom: 1.25rem;">🏆 Ranking de Ventas por Tiers</h3>
+            <div id="rankings-list" class="leaderboard-list">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 2: REGISTER SALE ==================== -->
+      <div id="view-register-sale" class="view-content hidden">
+        <div class="view-header">
+          <h2 class="view-title">Registrar Nueva Venta</h2>
+          <p class="view-subtitle">Ingresa el código SKU del producto y selecciona la modalidad de precio para calcular la comisión.</p>
+        </div>
+
+        <div class="sales-layout">
+          <!-- Left Column form fields -->
+          <div class="dashboard-panel">
+            <div class="form-group autocomplete-wrapper">
+              <label for="sku-search" class="form-label">CÓDIGO O SKU DEL PRODUCTO</label>
+              <input type="text" id="sku-search" class="form-input" placeholder="Escribe para buscar (ej. Yw/PM-238 o Yw-04)..." autocomplete="off">
+              <div id="autocomplete-results" class="autocomplete-results hidden"></div>
             </div>
 
-            <div class="products-grid" id="productsGrid">
-                <!-- Carga dinámica de productos -->
+            <!-- Detail Box of selected product -->
+            <div id="selected-product-card" class="selected-product-card hidden">
+              <div id="selected-product-image" class="selected-product-image">🧸</div>
+              <div class="selected-product-details">
+                <span id="selected-product-sku" style="font-size:0.75rem; color:var(--color-secondary); font-weight:700;">SKU</span>
+                <div id="selected-product-name" class="selected-product-name">Descripción del Producto</div>
+                <div class="selected-product-meta">
+                  <span id="selected-product-category" class="badge-tag">Categoría</span>
+                  <span id="selected-product-packing">Packing: 1 ud</span>
+                </div>
+              </div>
             </div>
-        </main>
 
-        <footer>
-            Puente MCP de KASOWA funcionando en Railway y Localhost
-        </footer>
+            <!-- Price Option selectors -->
+            <div class="form-group">
+              <label class="form-label">MODALIDAD DE COMPRA Y PRECIO</label>
+              <div id="modality-grid" class="modality-grid">
+                <div style="grid-column: 1 / -1; text-align: center; color: var(--text-dark); padding: 1.5rem; font-size: 0.85rem;">
+                  Busca y selecciona un producto para visualizar sus opciones de precios
+                </div>
+              </div>
+            </div>
+
+            <!-- Destination Lima vs Provincia -->
+            <div class="form-group">
+              <label class="form-label">DESTINO DE ENVÍO</label>
+              <div class="destination-group">
+                <button type="button" id="dest-lima" class="destination-btn active">Lima</button>
+                <button type="button" id="dest-provincia" class="destination-btn">Provincia</button>
+              </div>
+            </div>
+
+            <!-- Quantity -->
+            <div class="form-group">
+              <label for="quantity-input" class="form-label">CANTIDAD VENDIDA</label>
+              <input type="number" id="quantity-input" class="form-input" min="1" value="1">
+            </div>
+
+            <!-- Invoice Preview calculations -->
+            <div class="calc-preview-card">
+              <div class="calc-preview-details">
+                <span class="calc-preview-label">Monto de Venta Proyectado</span>
+                <span id="preview-total" class="calc-preview-total">S/ 0.00</span>
+              </div>
+              <div class="calc-preview-commission">
+                <span class="calc-preview-label">Comisión Estimada</span>
+                <span id="preview-commission" class="commission-badge">S/ 0.00</span>
+              </div>
+            </div>
+
+            <button type="button" id="btn-register-sale" class="btn-primary" style="margin-top: 1rem;">
+              <span>Registrar Venta</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 3: MY WALLET ==================== -->
+      <div id="view-wallet" class="view-content hidden">
+        <div class="view-header">
+          <h2 class="view-title">Mi Billetera Digital</h2>
+          <p class="view-subtitle">Visualiza tus ingresos por comisiones e historial de comportamiento.</p>
+        </div>
+
+        <!-- Balance Summary banner row -->
+        <div class="wallet-summary-bar">
+          <div class="wallet-details">
+            <span class="stat-label">Comisiones Acumuladas</span>
+            <div class="wallet-balance-row">
+              <span id="wallet-balance-amount" class="wallet-balance-amount">S/ 0.00</span>
+              <button id="btn-hide-wallet" class="btn-hide-wallet">👁️</button>
+            </div>
+          </div>
+          <div class="wallet-actions">
+            <button id="btn-export-excel" class="btn-primary" style="padding: 0.75rem 1.25rem;">
+              <span>📊 Exportar Reporte (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="chart-panel-container">
+          <div class="chart-card">
+            <h4 class="chart-card-header">Comisiones en el Tiempo (Crecimiento Acumulado)</h4>
+            <div class="canvas-container">
+              <canvas id="wallet-history-chart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h4 class="chart-card-header">Ventas por Modalidades de Precio</h4>
+            <div class="canvas-container">
+              <canvas id="wallet-modality-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sales detail log history -->
+        <div class="dashboard-panel">
+          <h3 class="panel-title" style="margin-bottom: 1rem;">📋 Historial Detallado de Ventas Comisionadas</h3>
+          <div class="table-container">
+            <table class="sales-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>SKU</th>
+                  <th>Descripción</th>
+                  <th>Cantidad</th>
+                  <th>Modalidad</th>
+                  <th>Precio cobrado</th>
+                  <th>Monto Venta</th>
+                  <th>Comisión Ganada</th>
+                  <th>Destino</th>
+                </tr>
+              </thead>
+              <tbody id="wallet-table-body">
+                <!-- Rendered via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 4: PRODUCTS DIRECTORY ==================== -->
+      <div id="view-catalog" class="view-content hidden">
+        <div class="view-header">
+          <h2 class="view-title">Catálogo de Productos</h2>
+          <p class="view-subtitle">Visualiza la lista general de productos y sube sus fotos referenciales de forma manual.</p>
+        </div>
+
+        <div class="dashboard-panel">
+          
+          <!-- Filters row -->
+          <div class="products-filter-row">
+            <input type="text" id="catalog-search" class="form-input catalog-search-input" placeholder="Buscar por SKU o descripción de producto...">
+            <select id="catalog-category-filter" class="category-select">
+              <option value="">Todas las Categorías</option>
+            </select>
+          </div>
+
+          <!-- Product grid view -->
+          <div id="catalog-products-grid" class="products-grid">
+            <!-- Rendered via JS -->
+          </div>
+
+          <!-- Pagination elements -->
+          <div class="pagination-container">
+            <button id="btn-catalog-prev" class="btn-page" disabled>Anterior</button>
+            <span id="catalog-page-indicator" class="page-indicator">Página 1 de 1</span>
+            <button id="btn-catalog-next" class="btn-page" disabled>Siguiente</button>
+          </div>
+
+          <!-- Hidden Input for manual photo uploading (shared across product cards) -->
+          <input type="file" id="product-image-uploader" style="display:none" accept="image/*">
+        </div>
+      </div>
+
+      <!-- ==================== VIEW 5: MY PROFILE ==================== -->
+      <div id="view-profile" class="view-content hidden">
+        <div class="view-header">
+          <h2 class="view-title">Mi Perfil de Vendedor</h2>
+          <p class="view-subtitle">Edita tus datos personales, pseudónimo para el ranking y foto de perfil.</p>
+        </div>
+
+        <div class="dashboard-panel">
+          <form id="profile-edit-form" class="profile-layout">
+            <!-- Left Side avatar editor -->
+            <div class="profile-avatar-card">
+              <div id="profile-avatar-display" class="profile-avatar-box">👤</div>
+              
+              <input type="hidden" id="profile-selected-emoji" value="👤">
+
+              <div class="emoji-grid" style="margin-bottom:1rem;">
+                <button type="button" class="emoji-btn select-profile-emoji" data-emoji="👤">👤</button>
+                <button type="button" class="emoji-btn select-profile-emoji" data-emoji="🤵">🤵</button>
+                <button type="button" class="emoji-btn select-profile-emoji" data-emoji="👩‍💼">👩‍💼</button>
+                <button type="button" class="emoji-btn select-profile-emoji" data-emoji="🦊">🦊</button>
+                <button type="button" class="emoji-btn select-profile-emoji" data-emoji="🚀">🚀</button>
+                <button type="button" class="emoji-btn select-profile-emoji" data-emoji="💼">💼</button>
+              </div>
+
+              <div class="file-upload-wrapper">
+                <button type="button" class="btn-secondary">Subir nueva foto...</button>
+                <input type="file" id="profile-file-upload" class="file-upload-input" accept="image/*">
+              </div>
+            </div>
+
+            <!-- Right side input fields -->
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+              <div class="form-group">
+                <label class="form-label">Nombre de Usuario (Login)</label>
+                <input type="text" id="profile-username" class="form-input" disabled>
+              </div>
+
+              <div class="form-group">
+                <label for="profile-name" class="form-label">Nombre Completo</label>
+                <input type="text" id="profile-name" class="form-input" required>
+              </div>
+
+              <div class="form-group">
+                <label for="profile-pseudonym" class="form-label">Pseudónimo (Nombre mostrado en Ranking)</label>
+                <input type="text" id="profile-pseudonym" class="form-input" required>
+              </div>
+
+              <div class="form-group">
+                <label for="profile-password" class="form-label">Nueva Contraseña (Dejar vacío para no cambiar)</label>
+                <input type="password" id="profile-password" class="form-input" placeholder="••••••••" autocomplete="new-password">
+              </div>
+
+              <button type="submit" class="btn-primary" style="margin-top: 1rem; max-width: 250px;">
+                <span>Guardar Cambios</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
     </div>
 
-    <script>
-        const searchInput = document.getElementById('searchInput');
-        const productsGrid = document.getElementById('productsGrid');
-        let allProducts = [];
+  </div>
 
-        // Función para cargar todos los productos
-        async function fetchProducts() {
-            try {
-                const response = await fetch('/api/products');
-                allProducts = await response.json();
-                renderProducts(allProducts);
-            } catch (error) {
-                console.error("Error al cargar productos:", error);
-                productsGrid.innerHTML = `<p style="color: var(--danger-color); text-align: center; grid-column: 1/-1;">Error de conexión con el puente.</p>`;
-            }
-        }
-
-        // Función para renderizar los productos en la interfaz
-        function renderProducts(products) {
-            productsGrid.innerHTML = '';
-            
-            if (products.length === 0) {
-                productsGrid.innerHTML = `<p style="text-align: center; color: var(--text-secondary); grid-column: 1/-1;">No se encontraron productos.</p>`;
-                return;
-            }
-
-            const formatter = new Intl.NumberFormat('es-PE', {
-                style: 'currency',
-                currency: 'PEN',
-                maximumFractionDigits: 2
-            });
-
-            products.forEach(product => {
-                const card = document.createElement('div');
-                card.className = 'product-card';
-
-                // Determinar el estilo según el stock
-                let stockClass = 'stock-high';
-                let stockText = `${product.stock} disp.`;
-                if (product.stock === 0) {
-                    stockClass = 'stock-out';
-                    stockText = 'Agotado';
-                } else if (product.stock <= 5) {
-                    stockClass = 'stock-low';
-                    stockText = `${product.stock} bajo`;
-                }
-
-                // Precios formateados
-                const precioMinorista = formatter.format(product.precio_minorista || product.precio || 0);
-                const precioMayorUnidad = formatter.format(product.precio_mayor_unidad || 0);
-                const precioCaja = formatter.format(product.precio_caja || 0);
-
-                // Botón de alibaba si tiene enlace
-                let actionBtn = '';
-                if (product.imagen_url && product.imagen_url.startsWith('http')) {
-                    actionBtn = `
-                        <a href="${product.imagen_url}" target="_blank" class="link-btn">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                            Ver Fotos/Web
-                        </a>
-                    `;
-                }
-
-                card.innerHTML = `
-                    <div class="product-header">
-                        <span class="product-sku">${product.sku}</span>
-                        <span class="stock-badge ${stockClass}">
-                            <span class="pulse"></span>
-                            ${stockText}
-                        </span>
-                    </div>
-                    <span class="product-name">${product.nombre}</span>
-                    
-                    <div class="price-list">
-                        <div class="price-row">
-                            <span class="price-label">Minorista (Menor)</span>
-                            <span class="price-val minorista">${precioMinorista}</span>
-                        </div>
-                        <div class="price-row">
-                            <span class="price-label">Mayor (Unidad)</span>
-                            <span class="price-val">${precioMayorUnidad}</span>
-                        </div>
-                        <div class="price-row">
-                            <span class="price-label">Precio x Caja</span>
-                            <span class="price-val">${precioCaja}</span>
-                        </div>
-                    </div>
-
-                    <div class="card-footer">
-                        ${actionBtn}
-                    </div>
-                `;
-                productsGrid.appendChild(card);
-            });
-        }
-
-        // Escuchar el input de búsqueda
-        searchInput.addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase().trim();
-            if (!query) {
-                renderProducts(allProducts);
-                return;
-            }
-
-            const filtered = allProducts.filter(product => 
-                product.sku.toLowerCase().includes(query) || 
-                product.nombre.toLowerCase().includes(query)
-            );
-            renderProducts(filtered);
-        });
-
-        // Iniciar
-        fetchProducts();
-    </script>
+  <script src="/dashboard.js"></script>
 </body>
 </html>
-

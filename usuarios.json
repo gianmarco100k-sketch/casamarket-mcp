@@ -1,0 +1,15 @@
+[
+  {
+    "username": "luis",
+    "name": "Luis Barrios",
+    "password": "123",
+    "avatar": "🤵"
+  },
+  {
+    "username": "maria",
+    "name": "Maria Fernandez",
+    "pseudonym": "MariQueen",
+    "password": "abc",
+    "avatar": "🦊"
+  }
+]

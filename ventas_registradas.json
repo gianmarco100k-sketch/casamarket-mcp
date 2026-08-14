@@ -1,0 +1,41 @@
+[
+  {
+    "id": "excel_1_e7371a1d-15e8-4a7f-9e92-7fa6acb5b58e",
+    "seller": "luis",
+    "date": "2026-08-11T00:00:00.000Z",
+    "sku": "Yw/KT22-110",
+    "description": "TAZAS DE LOZA 280ML",
+    "quantity": 1,
+    "modality": "minorista",
+    "price_selected": 22.5,
+    "total_amount": 22.5,
+    "commission": 2,
+    "destination": "Lima"
+  },
+  {
+    "id": "excel_2_b242c0c0-3be1-41fe-981b-ba6ccbf463fb",
+    "seller": "luis",
+    "date": "2026-08-12T00:00:00.000Z",
+    "sku": "Yw-04",
+    "description": "ALEXA KIDS",
+    "quantity": 1,
+    "modality": "minorista",
+    "price_selected": 75,
+    "total_amount": 75,
+    "commission": 2,
+    "destination": "Provincia"
+  },
+  {
+    "id": "excel_3_196a305d-d949-4ad5-aab1-9e85412a8a8d",
+    "seller": "luis",
+    "date": "2026-08-13T00:00:00.000Z",
+    "sku": "Yw-07",
+    "description": "ROBOT INTELIGENTE",
+    "quantity": 1,
+    "modality": "minorista",
+    "price_selected": 185,
+    "total_amount": 185,
+    "commission": 2,
+    "destination": "Provincia"
+  }
+]
