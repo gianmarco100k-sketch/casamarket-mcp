@@ -423,7 +423,7 @@ function renderQuoteAutocomplete(products) {
         item.className = 'autocomplete-item';
         item.innerHTML = `
             <span style="font-weight:700; color:var(--color-secondary);">${p.sku}</span> - ${p.nombre}
-            <span style="font-size:0.75rem; color:var(--text-dark); margin-left:auto;">(${p.categoria})</span>
+            <span style="font-size:0.75rem; color:var(--text-dark); margin-left:auto;">(${p.category})</span>
         `;
         item.onclick = () => {
             addToCart(p);
@@ -611,6 +611,10 @@ async function loadQuotesList() {
         }
 
         data.quotes.forEach(q => {
+            let actionsHtml = `<button class="btn-secondary" style="font-size:0.75rem; padding:4px 8px;" onclick="openQuoteDetail('${q.visible_id}')">Visualizar 🔍</button>`;
+            if (q.estado === 'COTIZACIÓN GENERADA' && currentUser.rol === 'VENDEDOR') {
+                actionsHtml += `<button class="btn-primary" style="font-size:0.75rem; padding:4px 8px; margin-left: 5px;" onclick="openPaymentModal('${q.visible_id}', ${q.total_amount})">Registrar Pago 💳</button>`;
+            }
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td><strong>${q.visible_id}</strong></td>
@@ -620,8 +624,8 @@ async function loadQuotesList() {
                 <td>${q.customer.department} / ${q.customer.province}</td>
                 <td style="font-weight:700;">${formatCurrency(q.total_amount)}</td>
                 <td><span class="badge-tag status-${q.estado.toLowerCase().replace(/ /g, '-')}">${q.estado}</span></td>
-                <td style="text-align:center;">
-                    <button class="btn-secondary" style="font-size:0.75rem; padding:4px 8px;" onclick="openQuoteDetail('${q.visible_id}')">Visualizar 🔍</button>
+                <td style="text-align:center; white-space: nowrap;">
+                    ${actionsHtml}
                 </td>
             `;
             tbody.appendChild(tr);
@@ -1743,7 +1747,7 @@ function renderCatalogGrid(products) {
                 ${p.image ? `<img src="${p.image}" alt="${p.nombre}">` : PRODUCT_PLACEHOLDER_ICON}
             </div>
             <div class="product-card-details">
-                <div class="product-card-category">${p.categoria}</div>
+                <div class="product-card-category">${p.category}</div>
                 <div class="product-card-title">${p.nombre}</div>
                 <div class="product-card-sku">SKU: ${p.sku}</div>
                 <div style="font-size:0.75rem; color:var(--text-dark); margin-top:2px;">Packing: x${p.packing || 1}</div>
@@ -1773,7 +1777,7 @@ window.openProductDetail = async (sku) => {
         document.getElementById('detail-product-title').innerText = `Ficha Técnica: ${p.sku}`;
         document.getElementById('detail-product-name').innerText = p.nombre;
         document.getElementById('detail-product-sku').innerText = `SKU: ${p.sku}`;
-        document.getElementById('detail-product-cat').innerText = p.categoria;
+        document.getElementById('detail-product-cat').innerText = p.category;
         document.getElementById('detail-product-packing').innerText = p.packing || 1;
 
         document.getElementById('detail-price-caja').innerText = formatCurrency(p.precio_caja);

@@ -713,13 +713,23 @@ if (isStdioMode) {
       // Get list of unique categories
       const categories = [...new Set(productsCache.map(p => p.category))];
 
-      sendJson(200, {
+        sendJson(200, {
         products: paginated,
         categories: categories,
         totalCount: totalCount,
         page: page,
         totalPages: Math.ceil(totalCount / limit)
       });
+      return;
+    }
+
+    // 4d. Get unique product categories
+    if (pathname === "/api/products/categories" && req.method === "GET") {
+      if (productsCache.length === 0) {
+        loadProductsCache();
+      }
+      const categories = [...new Set(productsCache.map(p => p.category || 'Otros'))];
+      sendJson(200, categories);
       return;
     }
 
