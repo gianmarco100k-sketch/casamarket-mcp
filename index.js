@@ -184,6 +184,75 @@ if (isStdioMode) {
   const USERS_PATH = getDbPath("usuarios.json");
   const SALES_PATH = getDbPath("ventas_registradas.json");
 
+  // Serverless Environment Synchronization (merges bundle users and catalog changes, preserves uploads)
+  if (process.env.VERCEL || process.env.NOW_REGION) {
+    // 1. Merge users from bundle into /tmp/usuarios.json
+    const tmpUsersPath = path.join('/tmp', 'usuarios.json');
+    const bundleUsersPath = path.join(__dirname, 'usuarios.json');
+    if (fs.existsSync(bundleUsersPath)) {
+      try {
+        let tmpUsers = [];
+        if (fs.existsSync(tmpUsersPath)) {
+          tmpUsers = JSON.parse(fs.readFileSync(tmpUsersPath, 'utf8'));
+        }
+        const bundleUsers = JSON.parse(fs.readFileSync(bundleUsersPath, 'utf8'));
+        
+        let modified = false;
+        bundleUsers.forEach(bu => {
+          const idx = tmpUsers.findIndex(tu => tu.username.toLowerCase() === bu.username.toLowerCase());
+          if (idx === -1) {
+            tmpUsers.push(bu);
+            modified = true;
+          } else {
+            // Update to git baseline if different (enables password/role changes via commit)
+            if (tmpUsers[idx].password !== bu.password || tmpUsers[idx].rol !== bu.rol || tmpUsers[idx].activo !== bu.activo) {
+              tmpUsers[idx] = bu;
+              modified = true;
+            }
+          }
+        });
+        
+        if (modified || !fs.existsSync(tmpUsersPath)) {
+          fs.writeFileSync(tmpUsersPath, JSON.stringify(tmpUsers, null, 2), 'utf8');
+          console.error("Merged usuarios.json from bundle to /tmp successfully.");
+        }
+      } catch (e) {
+        console.error("Error merging usuarios.json:", e);
+      }
+    }
+
+    // 2. Sync productos_db.json from bundle to preserve uploaded images and get fresh catalog
+    const tmpProductsPath = path.join('/tmp', 'productos_db.json');
+    const bundleProductsPath = path.join(__dirname, 'productos_db.json');
+    if (fs.existsSync(bundleProductsPath)) {
+      try {
+        let tmpProducts = [];
+        if (fs.existsSync(tmpProductsPath)) {
+          tmpProducts = JSON.parse(fs.readFileSync(tmpProductsPath, 'utf8'));
+        }
+        const bundleProducts = JSON.parse(fs.readFileSync(bundleProductsPath, 'utf8'));
+        
+        const tmpImages = {};
+        tmpProducts.forEach(p => {
+          if (p.sku && p.image) {
+            tmpImages[p.sku] = p.image;
+          }
+        });
+        
+        bundleProducts.forEach(bp => {
+          if (tmpImages[bp.sku] && bp.image !== tmpImages[bp.sku]) {
+            bp.image = tmpImages[bp.sku];
+          }
+        });
+        
+        fs.writeFileSync(tmpProductsPath, JSON.stringify(bundleProducts, null, 2), 'utf8');
+        console.error("Synced productos_db.json in /tmp with fresh baseline and preserved uploads.");
+      } catch (e) {
+        console.error("Error syncing productos_db.json:", e);
+      }
+    }
+  }
+
   // Load products cache
   let productsCache = [];
   function loadProductsCache() {
